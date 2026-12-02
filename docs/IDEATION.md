@@ -250,6 +250,16 @@ WaypointApp(modules: [HomeModule(), ProfileModule()], initial: const HomeRoute()
 - **Agnostic to DI and state management:** modules get `onEnter` / `onExit` lifecycle hooks for setting up and tearing down DI scopes. There is no built-in container.
 - **Observers:** typed route events for analytics and screen tracking.
 
+### Transitions across modules (works today)
+
+Nothing in `waypoint_transitions` depends on where a screen's code lives:
+
+- **The origin is a plain `Rect`.** A feature hands up the tapped widget's screen rect, so no widget or type crosses the module boundary.
+- **Exit halves attach to the route below,** whatever module or route type it came from.
+- **Reacting elements find their covering route** through the route tree, including through nested navigators. For example, a tab's content reacts when a page opens on the root navigator above the tabs.
+
+The example app demonstrates all three with real feature packages and a tab bar, and `example/app/test/app_test.dart` tests it.
+
 ### Dependency rule
 
 - Features depend on the router, the transitions package and **contract packages**, never on another feature's implementation.

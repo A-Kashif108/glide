@@ -156,21 +156,58 @@ class TransitionReaction extends StatefulWidget {
 
 class _TransitionReactionState extends State<TransitionReaction> {
   ModalRoute<Object?>? _route;
+
+  /// The route of ours covering this element's route, or a route enclosing
+  /// it (for elements inside nested navigators such as tabs).
+  RouteTransitionMixin<dynamic>? _covering;
   Listenable? _ticks;
+
+  @override
+  void initState() {
+    super.initState();
+    RouteTransitionMixin.coverersChanged.addListener(_coverersChanged);
+  }
+
+  @override
+  void dispose() {
+    RouteTransitionMixin.coverersChanged.removeListener(_coverersChanged);
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Re-run whenever the route's position changes (something pushed on
-    // top or popped), so the covering route's animation is listened to.
-    final ModalRoute<Object?>? route = ModalRoute.of(context);
-    _route = route;
+    _route = ModalRoute.of(context);
+    _refresh();
+  }
+
+  bool _refreshPending = false;
+
+  /// A route started or stopped covering something. This can fire in the
+  /// middle of a navigator update, so look again after the frame. The first
+  /// frame of a push is an offstage measuring frame, so nothing is missed.
+  void _coverersChanged() {
+    if (_refreshPending) return;
+    _refreshPending = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _refreshPending = false;
+        if (mounted) setState(_refresh);
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _refresh() {
+    final ModalRoute<Object?>? route = _route;
+    _covering = route == null
+        ? null
+        : RouteTransitionMixin.coveringRouteFor(context);
     _ticks = route == null
         ? null
         : Listenable.merge([
             route.animation,
             route.secondaryAnimation,
-            RouteTransitionMixin.coveringRouteOf(route)?.animation,
+            _covering?.animation,
           ]);
   }
 
@@ -201,8 +238,10 @@ class _TransitionReactionState extends State<TransitionReaction> {
 
     // ---- exit: this page is being covered.
     final ElementMotion? exit = widget.exit;
+    // Between a covering route's disposal and the deferred refresh, ignore
+    // it rather than read a dead route.
     final RouteTransitionMixin<dynamic>? covering =
-        RouteTransitionMixin.coveringRouteOf(route);
+        _covering != null && _covering!.isActive ? _covering : null;
     final Animation<double> secondary = route.secondaryAnimation!;
     // Follow the covering transition's own eased progress when it's ours,
     // so elements stay in step with it (and track a finger linearly).

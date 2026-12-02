@@ -316,6 +316,37 @@ void main() {
     }, variant: android);
   });
 
+  testWidgets('elements inside a nested navigator react when a page covers '
+      'the route that holds it (tabs under a root push)', (tester) async {
+    final nav = await pumpApp(
+      tester,
+      // The app's page holds a nested Navigator (like a tab), whose page
+      // holds the reacting tiles.
+      home: Navigator(
+        onGenerateRoute: (_) =>
+            TransitionPageRoute<void>(builder: (_) => home()),
+      ),
+    );
+    // Push on the ROOT navigator, above the nested one.
+    nav.currentState!.push(
+      TransitionPageRoute<void>(
+        transition: RouteTransitions.blob(origin: sendRect, color: Colors.pink),
+        builder: (_) => const Screen(label: 'detail'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await sendBackGesture(tester, 'startBackGesture');
+    await sendBackGesture(tester, 'updateBackGestureProgress', 0.5);
+    await tester.pump();
+    expect(centerOf(tester, 'far'), isNot(farRect.center));
+    expect(opacityOf(tester, 'send'), 0);
+
+    await sendBackGesture(tester, 'commitBackGesture');
+    await tester.pumpAndSettle();
+    expect(centerOf(tester, 'far'), farRect.center);
+    expect(opacityOf(tester, 'send'), 1);
+  }, variant: android);
+
   testWidgets('reduced motion leaves elements still', (tester) async {
     final nav = await pumpApp(tester, home: home(), disableAnimations: true);
     nav.currentState!.push(

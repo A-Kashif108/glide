@@ -138,4 +138,31 @@ void main() {
     expect(find.text('Fluid showcase'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('multi-module: home (inside a tab navigator) reacts while '
+      'profile (another feature) opens on the root navigator', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+    await tester.pumpAndSettle();
+    final Offset activityRest = tester.getCenter(find.text('Activity 1'));
+    final Offset tabBarRest = tester.getCenter(find.byType(NavigationBar));
+
+    await tester.tap(find.text('Open profile'));
+    await tester.pump(); // offstage measuring frame
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Home's elements and the tab bar are pushed by the covering blob...
+    expect(tester.getCenter(find.text('Activity 1')), isNot(activityRest));
+    expect(tester.getCenter(find.byType(NavigationBar)), isNot(tabBarRest));
+
+    await tester.pumpAndSettle();
+    expect(find.text('Profile feature'), findsOneWidget);
+    expect(location(tester), '/profile');
+
+    // ...and settle exactly back when it closes.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('Activity 1')), activityRest);
+    expect(tester.getCenter(find.byType(NavigationBar)), tabBarRest);
+    expect(location(tester), '/');
+  });
 }

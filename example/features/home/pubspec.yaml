@@ -1,5 +1,5 @@
 name: feature_home
-description: Example feature module (home). Depends only on waypoint, never on other features.
+description: Example feature module (home). Depends on waypoint packages, never on other features.
 version: 0.0.1
 publish_to: none
 resolution: workspace
@@ -12,3 +12,4 @@ dependencies:
   flutter:
     sdk: flutter
   waypoint:
+  waypoint_transitions:

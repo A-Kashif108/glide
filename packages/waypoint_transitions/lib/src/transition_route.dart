@@ -98,9 +98,50 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
     return coverer != null && coverer.isActive ? coverer : null;
   }
 
+  /// Our routes currently covering another route, and what they cover.
+  static final Set<RouteTransitionMixin<dynamic>> _activeCoverers = {};
+  Route<dynamic>? _below;
+
+  static final ValueNotifier<int> _coverersChanged = ValueNotifier<int>(0);
+
+  /// Notifies when a route of ours starts or stops covering another route.
+  /// May fire during a build: listeners must defer any setState.
+  static Listenable get coverersChanged => _coverersChanged;
+
+  /// The nearest route of ours covering a route that encloses [context]:
+  /// its own route, or, for content inside a nested navigator (such as a
+  /// tab), the route that holds that navigator, and so on outwards.
+  ///
+  /// Walks [context]'s ancestors once; call it when routes change, not
+  /// every frame.
+  static RouteTransitionMixin<dynamic>? coveringRouteFor(BuildContext context) {
+    if (_activeCoverers.isEmpty) return null;
+    final Map<Element, RouteTransitionMixin<dynamic>> bySubtree = {};
+    for (final RouteTransitionMixin<dynamic> coverer in _activeCoverers) {
+      final Route<dynamic>? below = coverer._below;
+      if (!coverer.isActive ||
+          below is! ModalRoute<dynamic> ||
+          !below.isActive) {
+        continue;
+      }
+      final BuildContext? subtree = below.subtreeContext;
+      if (subtree is Element) bySubtree[subtree] = coverer;
+    }
+    if (bySubtree.isEmpty) return null;
+    RouteTransitionMixin<dynamic>? found;
+    context.visitAncestorElements((Element element) {
+      found = bySubtree[element];
+      return found == null;
+    });
+    return found;
+  }
+
   @override
   void didChangePrevious(Route<dynamic>? previousRoute) {
     if (previousRoute != null) _coverers[previousRoute] = this;
+    _below = previousRoute;
+    _activeCoverers.add(this);
+    _coverersChanged.value++;
     super.didChangePrevious(previousRoute);
   }
 
@@ -361,6 +402,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
 
   @override
   void dispose() {
+    if (_activeCoverers.remove(this)) _coverersChanged.value++;
     _abandonGesture();
     PredictiveBackArbiter.instance.unregister(this);
     _curved?.dispose();
