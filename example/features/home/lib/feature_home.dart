@@ -128,13 +128,13 @@ class _Tile extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: onTap,
-        child: SizedBox(
-          height: 110,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 110),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 24,
               children: [
                 Icon(icon, color: Colors.white),
                 Text(
