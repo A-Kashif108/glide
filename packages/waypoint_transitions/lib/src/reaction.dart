@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'route_transition.dart';
 import 'transition_route.dart';
 
 /// Progress by which a reveal's shape fully covers its origin (reveal
@@ -210,28 +211,36 @@ class _TransitionReactionState extends State<TransitionReaction> {
         (secondary.isDismissed ? 0 : _standard.transform(secondary.value));
     if (exit != null && exitT > 0) {
       final double t = exitT;
-      final Rect? origin = covering?.transition.origin;
-      final Offset from = origin?.center ?? page.center(Offset.zero);
-      final Offset center = rect?.center ?? from;
-      final Offset away = center - from;
-      final double distance = away.distance;
-      final double reach = math.max(page.longestSide, 1);
-      final double e = _local(exit, t, (distance / reach).clamp(0.0, 1.0));
-
-      offset += exit.offset * e;
-      if (distance > 0) offset += away / distance * exit.push * e;
-      scale *= _lerp(1, exit.scale, e);
-      opacity *= _lerp(1, exit.opacity, e);
-      if (exit.hideSource &&
-          origin != null &&
-          rect != null &&
-          rect.contains(origin.center)) {
-        // The new page grows out of this element. Keep it fully visible
-        // until the growing shape (drawn in its colour, right on top of it)
-        // has fully appeared, then hide it underneath: a crossfade here
-        // would blink the element for a frame or two. On the way back it
-        // reappears just before the shape fades off it.
-        if (t >= _sourceCovered) opacity = 0;
+      // The covering transition decides how this page's elements move. A
+      // route that isn't ours gives no such information: settle in place.
+      final ReactionField? field = covering == null
+          ? const ReactionField.settle()
+          : covering.transition.reaction;
+      if (field != null) {
+        final Rect? origin = covering?.transition.origin;
+        final Offset center = rect?.center ?? page.center(Offset.zero);
+        final ({Offset direction, double order}) at = field.resolve(
+          center,
+          page,
+          Directionality.maybeOf(context) ?? TextDirection.ltr,
+          origin,
+        );
+        final double e = _local(exit, t, at.order);
+        offset += exit.offset * e + at.direction * exit.push * e;
+        scale *= _lerp(1, exit.scale, e);
+        opacity *= _lerp(1, exit.opacity, e);
+        if (exit.hideSource &&
+            field.hidesSource &&
+            origin != null &&
+            rect != null &&
+            rect.contains(origin.center)) {
+          // The new page grows out of this element. Keep it fully visible
+          // until the growing shape (drawn in its colour, right on top of
+          // it) has fully appeared, then hide it underneath: a crossfade
+          // here would blink the element for a frame or two. On the way
+          // back it reappears just before the shape fades off it.
+          if (t >= _sourceCovered) opacity = 0;
+        }
       }
     }
 

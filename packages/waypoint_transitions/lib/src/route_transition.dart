@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
@@ -80,6 +82,7 @@ class RouteTransition {
     this.predictiveBack = true,
     this.reducedMotion,
     this.origin,
+    this.reaction,
   });
 
   /// The duration used when none is given.
@@ -134,6 +137,10 @@ class RouteTransition {
   /// Reveal presets grow out of it, and `TransitionReaction` widgets on the
   /// page underneath ripple away from it.
   final Rect? origin;
+
+  /// How `TransitionReaction` elements on the page underneath move while
+  /// this transition covers it. Null leaves them still.
+  final ReactionField? reaction;
 
   /// Runs both transitions at once. The left side wraps the right side, so
   /// `a + b` applies `b` to the page first, then `a`.
@@ -198,6 +205,7 @@ class RouteTransition {
     bool? predictiveBack,
     RouteTransition? reducedMotion,
     Rect? origin,
+    ReactionField? reaction,
   }) => RouteTransition(
     enter: enter ?? this.enter,
     exit: exit ?? this.exit,
@@ -210,6 +218,7 @@ class RouteTransition {
     predictiveBack: predictiveBack ?? this.predictiveBack,
     reducedMotion: reducedMotion ?? this.reducedMotion,
     origin: origin ?? this.origin,
+    reaction: reaction ?? this.reaction,
   );
 
   static PageAnimationBuilder? _chain(
@@ -222,3 +231,89 @@ class RouteTransition {
         outer(context, animation, inner(context, animation, child));
   }
 }
+
+/// How a transition moves the elements of the page it covers, so they react
+/// in step with it: which way each element is pushed, and when (its place
+/// in the wave).
+@immutable
+class ReactionField {
+  /// Elements are pushed away from the transition's origin (the tapped
+  /// widget), nearest first. The origin widget itself hides once the new
+  /// page's shape covers it. With no origin, away from the page centre.
+  const ReactionField.radial({this.hidesSource = true})
+    : _kind = _FieldKind.radial,
+      edge = null,
+      anchored = false;
+
+  /// Elements are pushed away from [edge], the side the new page comes in
+  /// from, nearest that edge first. When [anchored], the wave starts at the
+  /// point on the edge level with the transition's origin (as with a
+  /// liquid swipe launched from a button) and spreads from there.
+  const ReactionField.fromEdge(
+    TransitionEdge this.edge, {
+    this.anchored = false,
+  }) : _kind = _FieldKind.edge,
+       hidesSource = false;
+
+  /// Elements settle back in place, all together, without being pushed.
+  const ReactionField.settle()
+    : _kind = _FieldKind.settle,
+      edge = null,
+      anchored = false,
+      hidesSource = false;
+
+  final _FieldKind _kind;
+
+  /// For [ReactionField.fromEdge]: the side the new page enters from.
+  final TransitionEdge? edge;
+
+  /// For [ReactionField.fromEdge]: whether the wave starts level with the
+  /// origin.
+  final bool anchored;
+
+  /// Whether the element at the origin hides while it is covered.
+  final bool hidesSource;
+
+  /// For an element centred at [center] on a page of [page] size: the unit
+  /// direction to push it, and its place in the wave (0 = first, 1 = last).
+  ({Offset direction, double order}) resolve(
+    Offset center,
+    Size page,
+    TextDirection direction,
+    Rect? origin,
+  ) {
+    final double reach = page.longestSide <= 0 ? 1 : page.longestSide;
+    switch (_kind) {
+      case _FieldKind.settle:
+        return (direction: Offset.zero, order: 0);
+      case _FieldKind.radial:
+        final Offset from = origin?.center ?? page.center(Offset.zero);
+        final Offset away = center - from;
+        final double distance = away.distance;
+        return (
+          direction: distance == 0 ? Offset.zero : away / distance,
+          order: (distance / reach).clamp(0.0, 1.0),
+        );
+      case _FieldKind.edge:
+        // Unit vector pointing at the entering edge; push the other way.
+        final Offset toEdge = edge!.toOffset(direction);
+        final double depth = switch (toEdge) {
+          Offset(dx: > 0) => page.width - center.dx,
+          Offset(dx: < 0) => center.dx,
+          Offset(dy: > 0) => page.height - center.dy,
+          _ => center.dy,
+        };
+        double distance = depth;
+        if (anchored && origin != null) {
+          // Distance from the point on the edge level with the origin.
+          final double along = edge!.isHorizontal
+              ? center.dy - origin.center.dy
+              : center.dx - origin.center.dx;
+          distance = math.sqrt(depth * depth + along * along);
+        }
+        return (direction: -toEdge, order: (distance / reach).clamp(0.0, 1.0));
+    }
+  }
+}
+
+enum _FieldKind { radial, edge, settle }

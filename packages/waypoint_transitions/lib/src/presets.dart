@@ -26,6 +26,7 @@ abstract final class RouteTransitions {
 
   /// The incoming page fades in. The page underneath stays still.
   static RouteTransition fade() => RouteTransition(
+    reaction: const ReactionField.settle(),
     enter: (context, animation, child) =>
         FadeTransition(opacity: animation, child: child),
   );
@@ -40,6 +41,7 @@ abstract final class RouteTransitions {
     double exitDim = 0,
   }) {
     return RouteTransition(
+      reaction: ReactionField.fromEdge(from),
       enter: (context, animation, child) => SlideTransition(
         position: animation.drive(
           Tween<Offset>(
@@ -86,6 +88,7 @@ abstract final class RouteTransitions {
     double begin = 0.85,
     Alignment alignment = Alignment.center,
   }) => RouteTransition(
+    reaction: const ReactionField.radial(hidesSource: false),
     enter: (context, animation, child) => ScaleTransition(
       scale: animation.drive(Tween<double>(begin: begin, end: 1)),
       alignment: alignment,
@@ -96,6 +99,7 @@ abstract final class RouteTransitions {
   /// Android-style zoom: the new page grows and fades in while the old one
   /// grows slightly past full size.
   static RouteTransition zoom() => RouteTransition(
+    reaction: const ReactionField.radial(hidesSource: false),
     enter: (context, animation, child) => FadeTransition(
       opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
       child: ScaleTransition(
@@ -117,6 +121,7 @@ abstract final class RouteTransitions {
   static RouteTransition fadeThrough({
     Color fillColor = const Color(0xFFFFFFFF),
   }) => RouteTransition(
+    reaction: const ReactionField.settle(),
     enter: (context, animation, child) {
       final Animation<double> late = animation.drive(
         CurveTween(curve: const Interval(0.35, 1)),
@@ -165,6 +170,15 @@ abstract final class RouteTransitions {
     };
 
     return RouteTransition(
+      reaction: switch (axis) {
+        SharedAxis.horizontal => const ReactionField.fromEdge(
+          TransitionEdge.end,
+        ),
+        SharedAxis.vertical => const ReactionField.fromEdge(
+          TransitionEdge.bottom,
+        ),
+        SharedAxis.scaled => const ReactionField.radial(hidesSource: false),
+      },
       enter: (context, animation, child) {
         Widget result = child;
         result = switch (axis) {
@@ -297,6 +311,7 @@ abstract final class RouteTransitions {
     Duration duration = const Duration(milliseconds: 600),
     Curve curve = Curves.easeInOutCubic,
     SpringDescription? spring,
+    ReactionField reaction = const ReactionField.radial(),
   }) => RevealTransitions.shape(
     path: path,
     origin: origin,
@@ -304,6 +319,7 @@ abstract final class RouteTransitions {
     duration: duration,
     curve: curve,
     spring: spring,
+    reaction: reaction,
   );
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]

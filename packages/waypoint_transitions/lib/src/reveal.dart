@@ -55,12 +55,14 @@ abstract final class RevealTransitions {
     // and read as a jump cut.
     Curve curve = Curves.easeInOutCubic,
     SpringDescription? spring,
+    ReactionField reaction = const ReactionField.radial(),
   }) => RouteTransition(
     duration: duration,
     reverseDuration: reverseDuration,
     curve: curve,
     spring: spring,
     origin: origin,
+    reaction: reaction,
     enter: (context, animation, child) => _RevealClip(
       animation: animation,
       origin: origin,
@@ -138,6 +140,7 @@ abstract final class RevealTransitions {
     curve: Curves.easeInOutCubic,
     spring: spring,
     origin: origin,
+    reaction: ReactionField.fromEdge(from, anchored: true),
     enter: (context, animation, child) {
       final TextDirection direction = Directionality.of(context);
       return _RevealClip(
@@ -156,6 +159,7 @@ abstract final class RevealTransitions {
   /// See `RouteTransitions.drip`.
   static RouteTransition drip({Color? color, int drops = 7}) => shape(
     color: color,
+    reaction: const ReactionField.fromEdge(TransitionEdge.top),
     colorFade: const Interval(0.55, 0.95, curve: Curves.easeOut),
     duration: const Duration(milliseconds: 900),
     curve: Curves.easeInOutSine,
@@ -165,6 +169,7 @@ abstract final class RevealTransitions {
   /// See `RouteTransitions.liquidFill`.
   static RouteTransition liquidFill({Color? color}) => shape(
     color: color,
+    reaction: const ReactionField.fromEdge(TransitionEdge.bottom),
     colorFade: const Interval(0.55, 0.95, curve: Curves.easeOut),
     duration: const Duration(milliseconds: 900),
     curve: Curves.easeInOutSine,
@@ -282,8 +287,10 @@ Path _liquidSwipePath(
   final double cross = vertical ? size.width : size.height;
   final double anchor = vertical ? origin.center.dx : origin.center.dy;
 
-  final double base = main * (1 - Curves.easeIn.transform(t));
-  final double depth = main * 0.32 * math.sin(math.pi * math.min(1, t * 1.15));
+  // [t] is already eased by the transition, so the front moves with only a
+  // gentle extra ease-in; a strong one here made the final flood rush.
+  final double base = main * (1 - Curves.easeInSine.transform(t));
+  final double depth = main * 0.3 * math.sin(math.pi * t);
   final double spread = cross * (0.12 + 0.35 * t);
 
   final Path path = Path()..moveTo(main, 0);

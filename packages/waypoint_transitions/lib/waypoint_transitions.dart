@@ -14,6 +14,6 @@ export 'src/reaction.dart'
     show ElementMotion, TransitionReaction, TransitionReactionX;
 export 'src/reveal.dart' show RevealPathBuilder, TransitionOrigin;
 export 'src/route_transition.dart'
-    show PageAnimationBuilder, RouteTransition, TransitionEdge;
+    show PageAnimationBuilder, ReactionField, RouteTransition, TransitionEdge;
 export 'src/transition_route.dart'
     show RouteTransitionMixin, TransitionPage, TransitionPageRoute;

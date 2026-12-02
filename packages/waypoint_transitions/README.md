@@ -82,6 +82,19 @@ Wrap elements in `TransitionReaction` (or call `.reactToTransitions()`), and the
 - **When something opens from this page,** elements ripple away from the tapped widget, nearest first, shrinking slightly while the page dims. The tapped widget stays visible until the new page's shape fully covers it, then hides underneath it.
 - **When this page opens,** its elements rise and fade in top to bottom, after the container has opened.
 
+How elements move depends on the transition that covers the page:
+
+| Covering transition | Elements on the page underneath |
+|---|---|
+| `blob`, `morph`, `circularReveal`, `shapeReveal` | Ripple away from the tapped widget, nearest first; the tapped widget hides under the shape. |
+| `liquidSwipe` | Pushed away from the entering edge, in a wave spreading from where the bulge starts. |
+| `drip` / `liquidFill` | Pressed down, top first / lifted up, bottom first. |
+| `slide`, `parallax`, `modal`, `sharedAxis` (horizontal, vertical) | Drift away from the incoming edge, nearest that edge first. |
+| `zoom`, `scale`, `sharedAxis` (scaled) | Spread outward from the centre. |
+| `fade`, `fadeThrough` | Settle back slightly, all together. |
+
+Custom transitions choose with `reaction: ReactionField.radial()`, `.fromEdge(edge)` or `.settle()`.
+
 Both follow the transition's own progress, so they run in reverse on back, swipe-back and predictive back. The easing uses Material 3's standard and emphasized-decelerate curves.
 
 ```dart

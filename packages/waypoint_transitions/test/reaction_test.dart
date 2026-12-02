@@ -194,6 +194,128 @@ void main() {
     expect(dims.every((box) => box.color.a == 0), isTrue);
   });
 
+  group('each transition moves elements its own way', () {
+    // A grid of tiles, none at an origin.
+    const Rect left = Rect.fromLTWH(40, 260, 120, 80);
+    const Rect right = Rect.fromLTWH(640, 260, 120, 80);
+    const Rect top = Rect.fromLTWH(340, 40, 120, 80);
+    const Rect bottom = Rect.fromLTWH(340, 480, 120, 80);
+    final Map<String, Rect> tiles = {
+      'left': left,
+      'right': right,
+      'top': top,
+      'bottom': bottom,
+    };
+
+    Widget grid() => Stack(
+      children: [
+        for (final MapEntry<String, Rect> t in tiles.entries)
+          Positioned.fromRect(
+            rect: t.value,
+            child: TransitionReaction(
+              child: ColoredBox(
+                color: Colors.teal,
+                child: Center(child: Text(t.key)),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    Future<Map<String, Offset>> movedAt(
+      WidgetTester tester,
+      RouteTransition transition,
+      double progress,
+    ) async {
+      final nav = await pumpApp(tester, home: grid());
+      nav.currentState!.push(
+        TransitionPageRoute<void>(
+          transition: transition,
+          builder: (_) => const Screen(label: 'detail'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', 1 - progress);
+      await tester.pump();
+      return {
+        for (final MapEntry<String, Rect> t in tiles.entries)
+          t.key: centerOf(tester, t.key) - t.value.center,
+      };
+    }
+
+    testWidgets('liquid swipe from the end pushes towards the start, '
+        'nearest the edge first', (tester) async {
+      final Map<String, Offset> m = await movedAt(
+        tester,
+        RouteTransitions.liquidSwipe(),
+        0.3,
+      );
+      for (final Offset d in m.values) {
+        expect(d.dx, lessThanOrEqualTo(0));
+        expect(d.dy, closeTo(0, 1e-6));
+      }
+      expect(m['right']!.dx, lessThan(m['left']!.dx));
+    }, variant: android);
+
+    testWidgets('liquid swipe does not hide its launch button', (tester) async {
+      final nav = await pumpApp(tester, home: home());
+      nav.currentState!.push(
+        TransitionPageRoute<void>(
+          transition: RouteTransitions.liquidSwipe(origin: sendRect),
+          builder: (_) => const Screen(label: 'detail'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', 0.6);
+      await tester.pump();
+      expect(opacityOf(tester, 'send'), 1);
+    }, variant: android);
+
+    testWidgets('drip presses down, top first', (tester) async {
+      final Map<String, Offset> m = await movedAt(
+        tester,
+        RouteTransitions.drip(),
+        0.3,
+      );
+      for (final Offset d in m.values) {
+        expect(d.dy, greaterThanOrEqualTo(0));
+        expect(d.dx, closeTo(0, 1e-6));
+      }
+      expect(m['top']!.dy, greaterThan(m['bottom']!.dy));
+    }, variant: android);
+
+    testWidgets('fill lifts up, bottom first', (tester) async {
+      final Map<String, Offset> m = await movedAt(
+        tester,
+        RouteTransitions.liquidFill(),
+        0.3,
+      );
+      for (final Offset d in m.values) {
+        expect(d.dy, lessThanOrEqualTo(0));
+      }
+      expect(m['bottom']!.dy, lessThan(m['top']!.dy));
+    }, variant: android);
+
+    testWidgets('fade settles everything in place together', (tester) async {
+      final Map<String, Offset> m = await movedAt(
+        tester,
+        RouteTransitions.fade(),
+        0.5,
+      );
+      for (final Offset d in m.values) {
+        expect(d.distance, closeTo(0, 1e-6));
+      }
+      final Rect painted = tester.getRect(
+        find
+            .ancestor(of: find.text('left'), matching: find.byType(ColoredBox))
+            .first,
+      );
+      expect(painted.width, lessThan(left.width));
+    }, variant: android);
+  });
+
   testWidgets('reduced motion leaves elements still', (tester) async {
     final nav = await pumpApp(tester, home: home(), disableAnimations: true);
     nav.currentState!.push(
