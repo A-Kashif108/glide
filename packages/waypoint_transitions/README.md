@@ -75,6 +75,23 @@ RouteTransitions.shapeReveal(
 );
 ```
 
+### Make the rest of the screen react
+
+Wrap elements in `TransitionReaction` (or call `.reactToTransitions()`), and the whole screen moves with the navigation instead of cutting:
+
+- **When something opens from this page,** elements ripple away from the tapped widget, nearest first, shrinking and dimming slightly. The tapped widget hides while the new page grows out of it.
+- **When this page opens,** its elements rise and fade in top to bottom, after the container has opened.
+
+Both follow the transition's own progress, so they run in reverse on back, swipe-back and predictive back. The easing uses Material 3's standard and emphasized-decelerate curves.
+
+```dart
+Column(children: [
+  SendButton().reactToTransitions(),
+  BalanceCard().reactToTransitions(exit: const ElementMotion.scatter()),
+  Header().reactToTransitions(enter: const ElementMotion.fade()),
+]);
+```
+
 ### Build your own
 
 ```dart

@@ -79,6 +79,7 @@ class RouteTransition {
     this.gestures,
     this.predictiveBack = true,
     this.reducedMotion,
+    this.origin,
   });
 
   /// The duration used when none is given.
@@ -126,6 +127,13 @@ class RouteTransition {
   /// Defaults to a plain cross-fade. Only [enter] and [exit] are taken from
   /// it; timing and gestures stay the same.
   final RouteTransition? reducedMotion;
+
+  /// Where the transition comes from, in global coordinates: usually the
+  /// tapped widget (see `TransitionOrigin.of`).
+  ///
+  /// Reveal presets grow out of it, and `TransitionReaction` widgets on the
+  /// page underneath ripple away from it.
+  final Rect? origin;
 
   /// Runs both transitions at once. The left side wraps the right side, so
   /// `a + b` applies `b` to the page first, then `a`.
@@ -189,6 +197,7 @@ class RouteTransition {
     List<BackGesture>? gestures,
     bool? predictiveBack,
     RouteTransition? reducedMotion,
+    Rect? origin,
   }) => RouteTransition(
     enter: enter ?? this.enter,
     exit: exit ?? this.exit,
@@ -200,6 +209,7 @@ class RouteTransition {
     gestures: gestures ?? this.gestures,
     predictiveBack: predictiveBack ?? this.predictiveBack,
     reducedMotion: reducedMotion ?? this.reducedMotion,
+    origin: origin ?? this.origin,
   );
 
   static PageAnimationBuilder? _chain(

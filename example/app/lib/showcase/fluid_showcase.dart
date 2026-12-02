@@ -37,7 +37,7 @@ class FluidShowcase extends StatelessWidget {
             'Tap anything. Back, swipe or predictive back plays the '
             'transition in reverse.',
             style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          ).reactToTransitions(),
           const _Heading('Blob'),
           GridView.count(
             crossAxisCount: 2,
@@ -148,7 +148,8 @@ class _Origin extends StatelessWidget {
       _openFluid(context, action, TransitionOrigin.of(context), radius, kind);
     }
 
-    return builder(context, open);
+    // Every tappable element reacts when a page opens from any of them.
+    return TransitionReaction(child: builder(context, open));
   }
 }
 
@@ -196,7 +197,10 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 28, bottom: 12),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleMedium,
+    ).reactToTransitions(),
   );
 }
 
@@ -330,7 +334,11 @@ class _OnboardingPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Spacer(),
-              Icon(page.icon, color: Colors.white, size: 96),
+              Icon(
+                page.icon,
+                color: Colors.white,
+                size: 96,
+              ).reactToTransitions(),
               const SizedBox(height: 24),
               Text(
                 page.label,
@@ -339,12 +347,12 @@ class _OnboardingPage extends StatelessWidget {
                   fontSize: 34,
                   fontWeight: FontWeight.w700,
                 ),
-              ),
+              ).reactToTransitions(),
               const SizedBox(height: 12),
               const Text(
                 'Back pours this page away the way it came.',
                 style: TextStyle(color: Colors.white70, fontSize: 16),
-              ),
+              ).reactToTransitions(),
               const Spacer(),
               Align(
                 alignment: Alignment.centerRight,
@@ -450,7 +458,7 @@ class _ActionPage extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Icon(action.icon, color: Colors.white, size: 64),
-          ),
+          ).reactToTransitions(),
           const SizedBox(height: 20),
           for (int i = 0; i < 6; i++)
             Card(
@@ -462,7 +470,7 @@ class _ActionPage extends StatelessWidget {
                 title: Text('${action.label} item ${i + 1}'),
                 subtitle: const Text('Swipe or press back to shrink home'),
               ),
-            ),
+            ).reactToTransitions(),
         ],
       ),
     );

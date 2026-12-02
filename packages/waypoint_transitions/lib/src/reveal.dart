@@ -62,6 +62,7 @@ abstract final class RevealTransitions {
     duration: duration,
     curve: curve,
     spring: spring,
+    origin: origin,
     enter: (context, animation, child) => _RevealClip(
       animation: animation,
       origin: origin,
@@ -137,6 +138,7 @@ abstract final class RevealTransitions {
     duration: const Duration(milliseconds: 800),
     curve: Curves.easeInOut,
     spring: spring,
+    origin: origin,
     enter: (context, animation, child) {
       final TextDirection direction = Directionality.of(context);
       return _RevealClip(

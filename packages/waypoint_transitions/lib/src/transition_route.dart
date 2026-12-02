@@ -87,6 +87,23 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
   /// exit itself (for example because the routes' result types differ).
   RouteTransitionMixin<dynamic>? _nextWithOwnExit;
 
+  /// Which of our routes sits on top of a given route, of any kind.
+  static final Expando<RouteTransitionMixin<dynamic>> _coverers = Expando();
+
+  /// The route of ours pushed on top of [route] (which can be any kind of
+  /// route), while it is still around. Used by `TransitionReaction` widgets
+  /// to follow the covering transition.
+  static RouteTransitionMixin<dynamic>? coveringRouteOf(Route<dynamic> route) {
+    final RouteTransitionMixin<dynamic>? coverer = _coverers[route];
+    return coverer != null && coverer.isActive ? coverer : null;
+  }
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    if (previousRoute != null) _coverers[previousRoute] = this;
+    super.didChangePrevious(previousRoute);
+  }
+
   void _trackNext(Route<dynamic>? next) {
     final bool flutterDelegates =
         next is ModalRoute<T> &&

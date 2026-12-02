@@ -10,6 +10,8 @@ library;
 
 export 'src/back_gesture.dart' show BackGesture;
 export 'src/presets.dart' show RouteTransitions, SharedAxis;
+export 'src/reaction.dart'
+    show ElementMotion, TransitionReaction, TransitionReactionX;
 export 'src/reveal.dart' show RevealPathBuilder, TransitionOrigin;
 export 'src/route_transition.dart'
     show PageAnimationBuilder, RouteTransition, TransitionEdge;
