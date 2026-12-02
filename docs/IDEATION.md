@@ -78,7 +78,7 @@ M1 is done when the example app shows all of these and tests cover them:
 | 5 | Pluggable timing | **Done**: curve or spring, finger velocity carried into the spring (tested: a fast release pops faster than a slow one from the same point), reversal mid-flight without a jump. Navigation that happens during a gesture (a push, or the route being removed) settles the page and releases the gesture state. |
 | 6 | Reduce motion | **Done.** |
 | 7 | Starter catalogue | **Done**: every Phase A preset, `+`, `interval`, and a custom cube transition in the example. |
-| 8 | Frame times measured | **Harness only.** `example/app/integration_test/transition_perf_test.dart` is written but has not been run; it needs real devices (see `docs/benchmarks/`). |
+| 8 | Frame times measured | **Half done.** Low-end Android (moto g06 power) is measured: every animation frame is inside budget, and the only missed frames are the first frame of each push building the heavy page (`docs/benchmarks/`). **The iPhone run is blocked:** `flutter drive` can't attach on iOS 27. |
 | 9 | Tests | **Done**: 67 engine tests and 5 example-app tests. Every preset is checked at exactly 50% (pinned via predictive back) for both pages' position, scale and opacity, and pushed and popped end to end. Mid-transition frames of the main presets were also rendered to images and checked by eye. |
 
 ---
@@ -291,7 +291,7 @@ These are hypotheses to measure, not claims.
 | Milestone | Contents |
 |---|---|
 | M0 | Repo setup. **Done.** |
-| M1 | Animation engine (§2). **In progress:** code and tests done; device benchmarks and on-device predictive back pending. |
+| M1 | Animation engine (§2). **In progress:** code and tests done, Android benchmarks done; iPhone benchmarks and on-device predictive back pending. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
@@ -303,4 +303,3 @@ These are hypotheses to measure, not claims.
 ## 10. Open questions
 
 1. **Final names** for the router and transitions packages.
-2. **Device baseline for frame budgets.** Which specific low-end Android device should we test on (§2 criterion 8)?
