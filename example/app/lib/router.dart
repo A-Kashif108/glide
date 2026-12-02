@@ -8,6 +8,7 @@ import 'gallery/demo_options.dart';
 import 'gallery/demo_screen.dart';
 import 'gallery/gallery_screen.dart';
 import 'gallery/pages_api_demo.dart';
+import 'showcase/blob_showcase.dart';
 
 /// Builds the app's router. Every route uses a [TransitionPage], which is
 /// all go_router needs to run waypoint transitions.
@@ -55,6 +56,14 @@ GoRouter createRouter() => GoRouter(
                   child: DemoScreen(options: options),
                 );
               },
+            ),
+            GoRoute(
+              path: 'blob',
+              pageBuilder: (context, state) => TransitionPage<void>(
+                key: state.pageKey,
+                transition: RouteTransitions.parallax(),
+                child: const BlobShowcase(),
+              ),
             ),
             GoRoute(
               path: 'pages',

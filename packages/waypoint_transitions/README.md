@@ -35,6 +35,26 @@ GoRoute(
 
 `fade`, `slide`, `parallax` (iOS style), `scale`, `zoom` (Android style), `fadeThrough`, `sharedAxis` (horizontal / vertical / scaled), `modal`, `adaptive` (parallax on Apple platforms, zoom elsewhere), `none`.
 
+Growing out of the tapped widget:
+
+```dart
+Builder(
+  builder: (buttonContext) => FilledButton(
+    onPressed: () => Navigator.of(buttonContext).push(TransitionPageRoute(
+      // A liquid blob in the button's colour that swells into the page.
+      transition: RouteTransitions.blob(
+        origin: TransitionOrigin.of(buttonContext),
+        color: Colors.pink,
+      ),
+      builder: (_) => const DetailScreen(),
+    )),
+    child: const Text('Send'),
+  ),
+)
+```
+
+`RouteTransitions.circularReveal(origin: ...)` does the same with a clean circle.
+
 ### Build your own
 
 ```dart

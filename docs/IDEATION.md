@@ -171,7 +171,7 @@ Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, and
 | Phase | When | Contents |
 |---|---|---|
 | **A** | M1 | Slide (4 directions), fade, scale, fade-through, shared axis (x/y/z), zoom (Android style), parallax slide (iOS style), modal slide-up, none. Composition operators. Custom builder. |
-| **B** | M4 | 3D (cube, flip, door/fold, carousel), clip reveals (circular from the tap point, wipe), container transform, iOS-style stacked sheets (the page underneath scales back), depth parallax, blur scrim, and a choreography API so widgets inside a page can animate in step with route progress. |
+| **B** | M4 | 3D (cube, flip, door/fold, carousel), clip reveals (circular from the tap point: **built early** as `RouteTransitions.circularReveal`; wipe), a liquid **blob** that grows out of the tapped button (**built early** as `RouteTransitions.blob`), container transform, iOS-style stacked sheets (the page underneath scales back), depth parallax, blur scrim, and a choreography API so widgets inside a page can animate in step with route progress. |
 | **C** | M4+ | Our own shared-element system (decision 14). Elements fly across nested navigators and modules, which Hero can't do because each Navigator has its own HeroController, and morph shape, radius and colour. Shader effects (dissolve, ripple, pixelate, page curl, glitch). |
 
 Shader effects go in a separate add-on package. Shader assets declared in a package's pubspec ship inside every app that depends on it, used or not.

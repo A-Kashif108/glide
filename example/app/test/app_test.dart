@@ -89,4 +89,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pages API · step 1'), findsOneWidget);
   });
+
+  testWidgets('blob showcase opens a page from a button and closes it', (
+    tester,
+  ) async {
+    await openGallery(tester);
+    await tester.tap(find.text('Blob showcase'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cards'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('Cards item 1'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Cards item 1'), findsNothing);
+    expect(find.text('Blob showcase'), findsOneWidget);
+  });
 }

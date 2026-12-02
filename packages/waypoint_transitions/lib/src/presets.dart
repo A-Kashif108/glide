@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
+import 'reveal.dart';
 import 'route_transition.dart';
 
 /// The axis a [RouteTransitions.sharedAxis] transition moves along.
@@ -210,6 +211,35 @@ abstract final class RouteTransitions {
       _ => const [],
     },
   );
+
+  /// A liquid blob that grows out of [origin] (usually the tapped button,
+  /// via `TransitionOrigin.of`). The button's shape morphs into a wobbling
+  /// blob filled with [color], swells to fill the page, and the page fades
+  /// in through it. Popping shrinks it back into the button.
+  ///
+  /// Runs on a [spring] by default for a fluid feel.
+  static RouteTransition blob({
+    required Rect origin,
+    Color? color,
+    double originRadius = 20,
+    double wobble = 0.14,
+    SpringDescription spring = const SpringDescription(
+      mass: 1,
+      stiffness: 160,
+      damping: 26,
+    ),
+  }) => RevealTransitions.blob(
+    origin: origin,
+    color: color,
+    originRadius: originRadius,
+    wobble: wobble,
+    spring: spring,
+  );
+
+  /// A circle that grows from the centre of [origin] until it covers the
+  /// page.
+  static RouteTransition circularReveal({required Rect origin}) =>
+      RevealTransitions.circle(origin: origin);
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]
   /// elsewhere.

@@ -33,6 +33,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
       ),
       body: ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.bubble_chart_rounded),
+            title: const Text('Blob showcase'),
+            subtitle: const Text('Pages that grow out of the tapped button'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/gallery/blob'),
+          ),
+          const Divider(),
           _Section(
             title: 'Navigate with',
             child: SegmentedButton<PushMode>(
