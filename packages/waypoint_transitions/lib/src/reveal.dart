@@ -1,11 +1,12 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
 import 'route_transition.dart';
 
-/// Where a reveal transition (`RouteTransitions.blob`,
-/// `RouteTransitions.circularReveal`) grows from, in global coordinates.
+/// Where a reveal transition (`RouteTransitions.blob`, `morph`,
+/// `circularReveal`, ...) grows from, in global coordinates.
 ///
 /// Usually the rect of the button that was tapped:
 ///
@@ -28,58 +29,150 @@ abstract final class TransitionOrigin {
   }
 }
 
+/// Builds the visible region of the incoming page.
+///
+/// [size] is the page size, [origin] the transition's origin in page
+/// coordinates (the page centre when none was given), and [progress] runs
+/// from 0 (nothing visible) to 1 (whole page visible). Called every frame:
+/// keep it allocation-light.
+typedef RevealPathBuilder =
+    Path Function(Size size, Rect origin, double progress);
+
+/// The springs used by the fluid presets. Critically damped: an overshoot
+/// past closed would leave the shape sitting over its origin.
+const SpringDescription _fluidSpring = SpringDescription(
+  mass: 1,
+  stiffness: 160,
+  damping: 26,
+);
+
 /// Implementation of the reveal presets on `RouteTransitions`.
 abstract final class RevealTransitions {
-  /// A circle that grows from [origin]'s centre until it covers the page.
-  static RouteTransition circle({required Rect origin}) => RouteTransition(
-    duration: const Duration(milliseconds: 450),
-    curve: Curves.easeInOutCubic,
+  /// The general engine: the incoming page is visible inside [path].
+  static RouteTransition shape({
+    required RevealPathBuilder path,
+    Rect? origin,
+    Color? color,
+    Interval colorFade = const Interval(0.35, 0.8, curve: Curves.easeOut),
+    Interval? contentFadeIn,
+    Duration duration = const Duration(milliseconds: 600),
+    Curve curve = Curves.easeInOutCubic,
+    SpringDescription? spring,
+  }) => RouteTransition(
+    duration: duration,
+    curve: curve,
+    spring: spring,
     enter: (context, animation, child) => _RevealClip(
       animation: animation,
       origin: origin,
-      shape: _ShapeKind.circle,
+      path: path,
+      color: color,
+      colorFade: colorFade,
+      contentFadeIn: contentFadeIn,
       child: child,
     ),
-    exit: _settleBack,
+    exit: _dimBelow,
   );
 
-  /// A liquid blob: [origin]'s shape (a rounded rect with [originRadius])
-  /// morphs into a wobbling blob filled with [color], swells until it fills
-  /// the page, then the page fades in through it. Popping shrinks it back
-  /// into the origin.
-  ///
-  /// Runs on a spring by default; pass [spring] to retune it, or call
-  /// `withTiming` afterwards for a duration and curve instead.
+  /// A circle that grows from [origin]'s centre until it covers the page.
+  static RouteTransition circle({required Rect origin}) => shape(
+    origin: origin,
+    duration: const Duration(milliseconds: 450),
+    contentFadeIn: const Interval(0, 0.4),
+    path: (size, origin, t) {
+      final double start = origin.shortestSide / 2;
+      final double radius = start + (_cover(size, origin.center) - start) * t;
+      return Path()
+        ..addOval(Rect.fromCircle(center: origin.center, radius: radius));
+    },
+  );
+
+  /// See `RouteTransitions.blob`.
   static RouteTransition blob({
     required Rect origin,
     Color? color,
     double originRadius = 20,
     double wobble = 0.14,
-    SpringDescription spring = const SpringDescription(
-      mass: 1,
-      stiffness: 160,
-      // Critically damped (2 * sqrt(160) ≈ 25.3): an overshoot past
-      // closed would hold the blob over the button.
-      damping: 26,
-    ),
-  }) => RouteTransition(
+    SpringDescription spring = _fluidSpring,
+  }) => shape(
+    origin: origin,
+    color: color,
+    contentFadeIn: color == null ? const Interval(0, 0.4) : null,
     duration: const Duration(milliseconds: 700),
     spring: spring,
-    enter: (context, animation, child) => _RevealClip(
-      animation: animation,
-      origin: origin,
-      shape: _ShapeKind.blob,
-      originRadius: originRadius,
-      wobble: wobble,
-      color: color,
-      child: child,
+    path: (size, origin, t) => _blobPath(size, origin, t, originRadius, wobble),
+  );
+
+  /// See `RouteTransitions.morph`.
+  static RouteTransition morph({
+    required Rect origin,
+    Color? color,
+    double originRadius = 16,
+    SpringDescription spring = const SpringDescription(
+      mass: 1,
+      stiffness: 200,
+      damping: 29,
     ),
-    exit: _settleBack,
+  }) => shape(
+    origin: origin,
+    color: color,
+    colorFade: const Interval(0.15, 0.6, curve: Curves.easeOut),
+    contentFadeIn: color == null ? const Interval(0, 0.3) : null,
+    spring: spring,
+    path: (size, origin, t) {
+      final Rect rect = Rect.lerp(origin, Offset.zero & size, t)!;
+      final double radius = originRadius * (1 - t);
+      return Path()
+        ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    },
+  );
+
+  /// See `RouteTransitions.liquidSwipe`.
+  static RouteTransition liquidSwipe({
+    TransitionEdge from = TransitionEdge.end,
+    Rect? origin,
+    Color? color,
+    SpringDescription? spring,
+  }) => RouteTransition(
+    duration: const Duration(milliseconds: 800),
+    curve: Curves.easeInOut,
+    spring: spring,
+    enter: (context, animation, child) {
+      final TextDirection direction = Directionality.of(context);
+      return _RevealClip(
+        animation: animation,
+        origin: origin,
+        color: color,
+        colorFade: const Interval(0.5, 0.9, curve: Curves.easeOut),
+        path: (size, origin, t) =>
+            _liquidSwipePath(size, origin, t, from, direction),
+        child: child,
+      );
+    },
+    exit: _dimBelow,
+  );
+
+  /// See `RouteTransitions.drip`.
+  static RouteTransition drip({Color? color, int drops = 7}) => shape(
+    color: color,
+    colorFade: const Interval(0.55, 0.95, curve: Curves.easeOut),
+    duration: const Duration(milliseconds: 900),
+    curve: Curves.easeInOutSine,
+    path: (size, origin, t) => _dripPath(size, t, drops),
+  );
+
+  /// See `RouteTransitions.liquidFill`.
+  static RouteTransition liquidFill({Color? color}) => shape(
+    color: color,
+    colorFade: const Interval(0.55, 0.95, curve: Curves.easeOut),
+    duration: const Duration(milliseconds: 900),
+    curve: Curves.easeInOutSine,
+    path: (size, origin, t) => _fillPath(size, t),
   );
 
   /// The page underneath dims. (No scaling: it would expose the black
-  /// window background around the edges while the blob grows.)
-  static Widget _settleBack(
+  /// window background around the edges while the shape grows.)
+  static Widget _dimBelow(
     BuildContext context,
     Animation<double> animation,
     Widget child,
@@ -101,25 +194,224 @@ abstract final class RevealTransitions {
   }
 }
 
-enum _ShapeKind { circle, blob }
+// ------------------------------------------------------------------ shapes
+
+/// Radius from [center] that covers every corner of [size].
+double _cover(Size size, Offset center) =>
+    [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ].map((c) => (c - center).distance).reduce(math.max) *
+    1.08;
+
+const int _blobSamples = 72;
+
+Path _blobPath(
+  Size size,
+  Rect origin,
+  double progress,
+  double originRadius,
+  double wobble,
+) {
+  final double t = progress.clamp(0.0, 1.0);
+  final Offset center = origin.center;
+  final double startRadius = origin.longestSide / 2;
+  final double radius = startRadius + (_cover(size, center) - startRadius) * t;
+  // Wobble swells mid-motion and settles at both ends, so the shape starts
+  // as the button and ends as a clean full page.
+  final double amplitude = wobble * math.sin(math.pi * t);
+  final double morph = Curves.easeOut.transform((t / 0.3).clamp(0.0, 1.0));
+  final double phase = t * math.pi * 2;
+
+  final List<Offset> points = List<Offset>.generate(_blobSamples, (i) {
+    final double theta = 2 * math.pi * i / _blobSamples;
+    final Offset direction = Offset(math.cos(theta), math.sin(theta));
+    final Offset onButton =
+        center + direction * _roundedRectRadius(origin, theta, originRadius);
+    final double wave =
+        0.6 * math.sin(3 * theta + phase) +
+        0.4 * math.sin(5 * theta - 1.5 * phase);
+    final Offset onBlob = center + direction * radius * (1 + amplitude * wave);
+    return Offset.lerp(onButton, onBlob, morph)!;
+  });
+  return _smoothClosed(points);
+}
+
+/// A smooth closed curve through [points]: quadratic segments between
+/// midpoints, with each point as the control.
+Path _smoothClosed(List<Offset> points) {
+  final int n = points.length;
+  Offset mid(int i) => (points[i % n] + points[(i + 1) % n]) / 2;
+  final Path path = Path()..moveTo(mid(0).dx, mid(0).dy);
+  for (int i = 1; i <= n; i++) {
+    final Offset control = points[i % n];
+    final Offset end = mid(i);
+    path.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+  }
+  return path..close();
+}
+
+/// Distance from the centre of [rect] to its rounded-rect outline at
+/// [theta], approximated with a superellipse.
+double _roundedRectRadius(Rect rect, double theta, double cornerRadius) {
+  final double a = math.max(rect.width / 2, 0.5);
+  final double b = math.max(rect.height / 2, 0.5);
+  final double roundness = (cornerRadius / math.min(a, b)).clamp(0.0, 1.0);
+  final double n = 2 + (1 - roundness) * 8;
+  final double c = math.cos(theta).abs() / a;
+  final double s = math.sin(theta).abs() / b;
+  return math.pow(math.pow(c, n) + math.pow(s, n), -1 / n).toDouble();
+}
+
+const int _edgeSamples = 64;
+
+/// A liquid bulge pushing in from [from], centred across the edge on
+/// [origin]'s centre. Built in a frame where the liquid enters from the
+/// right, then mapped onto the real edge.
+Path _liquidSwipePath(
+  Size size,
+  Rect origin,
+  double progress,
+  TransitionEdge from,
+  TextDirection direction,
+) {
+  final double t = progress.clamp(0.0, 1.0);
+  final bool vertical = !from.isHorizontal;
+  // Canonical frame: main axis = depth into the page, cross axis = along
+  // the edge.
+  final double main = vertical ? size.height : size.width;
+  final double cross = vertical ? size.width : size.height;
+  final double anchor = vertical ? origin.center.dx : origin.center.dy;
+
+  final double base = main * (1 - Curves.easeIn.transform(t));
+  final double depth = main * 0.32 * math.sin(math.pi * math.min(1, t * 1.15));
+  final double spread = cross * (0.12 + 0.35 * t);
+
+  final Path path = Path()..moveTo(main, 0);
+  for (int i = 0; i <= _edgeSamples; i++) {
+    final double v = cross * i / _edgeSamples;
+    final double d = (v - anchor) / spread;
+    path.lineTo(base - depth * math.exp(-d * d), v);
+  }
+  path
+    ..lineTo(main, cross)
+    ..close();
+
+  // Map the canonical frame (liquid from the right) onto the real edge.
+  final bool fromRight = switch (from) {
+    TransitionEdge.end => direction == TextDirection.ltr,
+    TransitionEdge.start => direction == TextDirection.rtl,
+    _ => false,
+  };
+  final Float64List m = switch (from) {
+    _ when fromRight => Matrix4.identity().storage,
+    TransitionEdge.start || TransitionEdge.end =>
+      (Matrix4.identity()
+            ..translateByDouble(size.width, 0, 0, 1)
+            ..scaleByDouble(-1, 1, 1, 1))
+          .storage,
+    // From the bottom: canonical x (depth) becomes screen y.
+    TransitionEdge.bottom => _transpose,
+    TransitionEdge.top =>
+      (Matrix4.identity()
+            ..translateByDouble(0, size.height, 0, 1)
+            ..scaleByDouble(1, -1, 1, 1)
+            ..multiply(Matrix4.fromFloat64List(_transpose)))
+          .storage,
+  };
+  return path.transform(m);
+}
+
+/// Swaps x and y.
+final Float64List _transpose = Float64List.fromList([
+  0, 1, 0, 0, //
+  1, 0, 0, 0, //
+  0, 0, 1, 0, //
+  0, 0, 0, 1, //
+]);
+
+/// The page pours down from the top with drips hanging off its edge.
+Path _dripPath(Size size, double progress, int drops) {
+  final double t = progress.clamp(0.0, 1.0);
+  final double w = size.width;
+  final double h = size.height;
+  final double level = h * t;
+  final double stretch = math.sin(math.pi * t);
+
+  double drip(double x) {
+    double y = 0;
+    for (int i = 0; i < drops; i++) {
+      final double r1 = _hash(i * 3 + 1);
+      final double r2 = _hash(i * 3 + 2);
+      final double r3 = _hash(i * 3 + 3);
+      final double cx = w * (i + 0.3 + 0.4 * r1) / drops;
+      final double width = w / drops * (0.18 + 0.2 * r2);
+      final double length = h * (0.06 + 0.16 * r3);
+      final double d = (x - cx) / width;
+      // A flatter-than-Gaussian profile: round-ended drips.
+      y += length * math.exp(-d * d * d * d);
+    }
+    return y;
+  }
+
+  final Path path = Path()
+    ..moveTo(0, 0)
+    ..lineTo(w, 0);
+  for (int i = _edgeSamples; i >= 0; i--) {
+    final double x = w * i / _edgeSamples;
+    final double ripple = 6 * math.sin(x / w * math.pi * 4 + t * 6);
+    path.lineTo(x, level + stretch * (drip(x) + ripple));
+  }
+  return path..close();
+}
+
+/// The page fills from the bottom like rising water, with a travelling wave.
+Path _fillPath(Size size, double progress) {
+  final double t = progress.clamp(0.0, 1.0);
+  final double w = size.width;
+  final double h = size.height;
+  final double level = h * (1 - t);
+  final double amplitude = 22 * math.sin(math.pi * t);
+  final Path path = Path()
+    ..moveTo(0, h)
+    ..lineTo(w, h);
+  for (int i = _edgeSamples; i >= 0; i--) {
+    final double x = w * i / _edgeSamples;
+    final double wave =
+        math.sin(x / w * math.pi * 3 + t * 9) * 0.7 +
+        math.sin(x / w * math.pi * 7 - t * 5) * 0.3;
+    path.lineTo(x, level - amplitude * wave);
+  }
+  return path..close();
+}
+
+/// A fixed pseudo-random number in [0, 1) for [i].
+double _hash(int i) {
+  final double x = math.sin(i * 12.9898) * 43758.5453;
+  return x - x.floorToDouble();
+}
+
+// ------------------------------------------------------------------ widget
 
 class _RevealClip extends StatefulWidget {
   const _RevealClip({
     required this.animation,
     required this.origin,
-    required this.shape,
+    required this.path,
     required this.child,
-    this.originRadius = 0,
-    this.wobble = 0,
     this.color,
+    this.colorFade = const Interval(0.35, 0.8),
+    this.contentFadeIn,
   });
 
   final Animation<double> animation;
-  final Rect origin;
-  final _ShapeKind shape;
-  final double originRadius;
-  final double wobble;
+  final Rect? origin;
+  final RevealPathBuilder path;
   final Color? color;
+  final Interval colorFade;
+  final Interval? contentFadeIn;
   final Widget child;
 
   @override
@@ -130,21 +422,24 @@ class _RevealClipState extends State<_RevealClip> {
   /// The origin in this widget's own coordinates, so the reveal lines up
   /// even inside nested navigators or transformed pages.
   Rect _localOrigin(Size size) {
+    final Rect? origin = widget.origin;
     final RenderObject? box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || widget.origin.isEmpty) {
+    if (origin == null ||
+        origin.isEmpty ||
+        box is! RenderBox ||
+        !box.attached) {
       return Rect.fromCenter(
         center: size.center(Offset.zero),
-        width: 1,
-        height: 1,
+        width: 0,
+        height: 0,
       );
     }
-    final Offset topLeft = box.globalToLocal(widget.origin.topLeft);
-    return topLeft & widget.origin.size;
+    return box.globalToLocal(origin.topLeft) & origin.size;
   }
 
   @override
   Widget build(BuildContext context) {
-    final double t = widget.animation.value;
+    final double t = widget.animation.value.clamp(0.0, 1.0);
     // Same tree shape at every progress, so the page keeps its state when
     // the transition finishes; clipping just switches off.
     final bool settled = t >= 1;
@@ -152,10 +447,9 @@ class _RevealClipState extends State<_RevealClip> {
     Widget content = widget.child;
     final Color? color = widget.color;
     if (color != null) {
-      // The blob is the button's colour at first, and the page fades in
+      // The shape is the origin's colour at first, and the page fades in
       // through it.
-      final double colorOpacity =
-          1 - const Interval(0.35, 0.8, curve: Curves.easeOut).transform(t);
+      final double colorOpacity = 1 - widget.colorFade.transform(t);
       content = Stack(
         fit: StackFit.passthrough,
         children: [
@@ -168,17 +462,11 @@ class _RevealClipState extends State<_RevealClip> {
             ),
         ],
       );
-    } else {
-      content = Opacity(
-        opacity: const Interval(0, 0.4).transform(t),
-        child: content,
-      );
     }
-
-    // Fade in over the first few percent, so a collapsed blob never covers
-    // the real button (whose label and icon it can't draw).
+    // Fade in over the first few percent at least, so a collapsed shape
+    // never covers the real button (whose label it can't draw).
     content = Opacity(
-      opacity: const Interval(0, 0.06).transform(t.clamp(0.0, 1.0)),
+      opacity: (widget.contentFadeIn ?? const Interval(0, 0.06)).transform(t),
       child: content,
     );
 
@@ -186,10 +474,8 @@ class _RevealClipState extends State<_RevealClip> {
       clipBehavior: settled ? Clip.none : Clip.antiAlias,
       clipper: _RevealClipper(
         progress: t,
-        shape: widget.shape,
+        path: widget.path,
         localOrigin: _localOrigin,
-        originRadius: widget.originRadius,
-        wobble: widget.wobble,
       ),
       child: content,
     );
@@ -222,101 +508,18 @@ class _RevealClipState extends State<_RevealClip> {
 class _RevealClipper extends CustomClipper<Path> {
   _RevealClipper({
     required this.progress,
-    required this.shape,
+    required this.path,
     required this.localOrigin,
-    required this.originRadius,
-    required this.wobble,
   });
 
   final double progress;
-  final _ShapeKind shape;
+  final RevealPathBuilder path;
   final Rect Function(Size size) localOrigin;
-  final double originRadius;
-  final double wobble;
-
-  static const int _samples = 72;
 
   @override
-  Path getClip(Size size) {
-    final Rect origin = localOrigin(size);
-    final Offset center = origin.center;
-    // Far enough to cover the furthest corner, with room for the wobble.
-    final double cover =
-        [
-          Offset.zero,
-          Offset(size.width, 0),
-          Offset(0, size.height),
-          Offset(size.width, size.height),
-        ].map((c) => (c - center).distance).reduce(math.max) *
-        1.08;
-
-    if (shape == _ShapeKind.circle) {
-      final double start = origin.shortestSide / 2;
-      return Path()..addOval(
-        Rect.fromCircle(
-          center: center,
-          radius: start + (cover - start) * progress,
-        ),
-      );
-    }
-    return _blob(origin, center, cover);
-  }
-
-  Path _blob(Rect origin, Offset center, double cover) {
-    final double t = progress.clamp(0.0, 1.0);
-    // Base radius: from the origin's size to covering the page.
-    final double startRadius = origin.longestSide / 2;
-    final double radius = startRadius + (cover - startRadius) * t;
-    // Wobble swells in the middle of the motion and settles at both ends,
-    // so it starts as the button and ends as a clean full page.
-    final double amplitude = wobble * math.sin(math.pi * t);
-    // How far the outline has morphed from the button shape to the blob.
-    final double morph = Curves.easeOut.transform((t / 0.3).clamp(0.0, 1.0));
-    final double phase = t * math.pi * 2;
-
-    final List<Offset> points = List<Offset>.generate(_samples, (i) {
-      final double theta = 2 * math.pi * i / _samples;
-      final Offset direction = Offset(math.cos(theta), math.sin(theta));
-      final Offset onButton =
-          center + direction * _roundedRectRadius(origin, theta);
-      final double wave =
-          0.6 * math.sin(3 * theta + phase) +
-          0.4 * math.sin(5 * theta - 1.5 * phase);
-      final Offset onBlob =
-          center + direction * radius * (1 + amplitude * wave);
-      return Offset.lerp(onButton, onBlob, morph)!;
-    });
-
-    // A smooth closed curve through the samples: quadratic segments
-    // between midpoints, using each sample as the control point.
-    final Path path = Path();
-    Offset mid(int i) =>
-        (points[i % _samples] + points[(i + 1) % _samples]) / 2;
-    path.moveTo(mid(0).dx, mid(0).dy);
-    for (int i = 1; i <= _samples; i++) {
-      final Offset control = points[i % _samples];
-      final Offset end = mid(i);
-      path.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
-    }
-    return path..close();
-  }
-
-  /// Distance from the centre of [rect] to its rounded-rect outline at
-  /// [theta], approximated with a superellipse.
-  double _roundedRectRadius(Rect rect, double theta) {
-    final double a = math.max(rect.width / 2, 0.5);
-    final double b = math.max(rect.height / 2, 0.5);
-    // Higher exponent = squarer corners; derive it from the corner radius.
-    final double roundness = (originRadius / math.min(a, b)).clamp(0.0, 1.0);
-    final double n = 2 + (1 - roundness) * 8;
-    final double c = math.cos(theta).abs() / a;
-    final double s = math.sin(theta).abs() / b;
-    return math.pow(math.pow(c, n) + math.pow(s, n), -1 / n).toDouble();
-  }
+  Path getClip(Size size) => path(size, localOrigin(size), progress);
 
   @override
   bool shouldReclip(_RevealClipper oldClipper) =>
-      oldClipper.progress != progress ||
-      oldClipper.shape != shape ||
-      oldClipper.wobble != wobble;
+      oldClipper.progress != progress || oldClipper.path != path;
 }

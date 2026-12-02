@@ -10,7 +10,7 @@ library;
 
 export 'src/back_gesture.dart' show BackGesture;
 export 'src/presets.dart' show RouteTransitions, SharedAxis;
-export 'src/reveal.dart' show TransitionOrigin;
+export 'src/reveal.dart' show RevealPathBuilder, TransitionOrigin;
 export 'src/route_transition.dart'
     show PageAnimationBuilder, RouteTransition, TransitionEdge;
 export 'src/transition_route.dart'

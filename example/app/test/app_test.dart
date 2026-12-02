@@ -90,13 +90,24 @@ void main() {
     expect(find.text('Pages API · step 1'), findsOneWidget);
   });
 
-  testWidgets('blob showcase opens a page from a button and closes it', (
+  Future<void> openShowcaseItem(WidgetTester tester, Finder item) async {
+    await openGallery(tester);
+    await tester.tap(find.text('Fluid showcase'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      item,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    await tester.tap(item);
+  }
+
+  testWidgets('fluid showcase opens a page from a button and closes it', (
     tester,
   ) async {
-    await openGallery(tester);
-    await tester.tap(find.text('Blob showcase'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cards'));
+    await openShowcaseItem(tester, find.text('Cards'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
@@ -106,6 +117,25 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Cards item 1'), findsNothing);
-    expect(find.text('Blob showcase'), findsOneWidget);
+    expect(find.text('Fluid showcase'), findsOneWidget);
+  });
+
+  testWidgets('liquid swipe onboarding goes forward and Done leaves it', (
+    tester,
+  ) async {
+    await openShowcaseItem(tester, find.byKey(const ValueKey('next-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Save smarter'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('next-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('next-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Grow together'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fluid showcase'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -212,6 +212,8 @@ abstract final class RouteTransitions {
     },
   );
 
+  // ------------------------------------------------------------- fluid
+
   /// A liquid blob that grows out of [origin] (usually the tapped button,
   /// via `TransitionOrigin.of`). The button's shape morphs into a wobbling
   /// blob filled with [color], swells to fill the page, and the page fades
@@ -236,10 +238,81 @@ abstract final class RouteTransitions {
     spring: spring,
   );
 
+  /// Container transform: the [origin] widget's rounded rect (corner radius
+  /// [originRadius]) stretches into the full page while its [color] melts
+  /// into the page content. Popping folds the page back into the widget.
+  static RouteTransition morph({
+    required Rect origin,
+    Color? color,
+    double originRadius = 16,
+    SpringDescription spring = const SpringDescription(
+      mass: 1,
+      stiffness: 200,
+      damping: 29,
+    ),
+  }) => RevealTransitions.morph(
+    origin: origin,
+    color: color,
+    originRadius: originRadius,
+    spring: spring,
+  );
+
+  /// Onboarding-style liquid swipe: a liquid bulge pushes in from [from],
+  /// swells and floods the page. The bulge is centred on [origin] along the
+  /// edge (the screen centre when null), so it can follow the tapped button.
+  static RouteTransition liquidSwipe({
+    TransitionEdge from = TransitionEdge.end,
+    Rect? origin,
+    Color? color,
+    SpringDescription? spring,
+  }) => RevealTransitions.liquidSwipe(
+    from: from,
+    origin: origin,
+    color: color,
+    spring: spring,
+  );
+
+  /// The page pours down from the top, with [drops] drips hanging off its
+  /// edge that stretch and then settle. [color] tints the liquid before the
+  /// page shows through.
+  static RouteTransition drip({Color? color, int drops = 7}) =>
+      RevealTransitions.drip(color: color, drops: drops);
+
+  /// The page fills from the bottom like rising water, under a travelling
+  /// wave.
+  static RouteTransition liquidFill({Color? color}) =>
+      RevealTransitions.liquidFill(color: color);
+
   /// A circle that grows from the centre of [origin] until it covers the
   /// page.
   static RouteTransition circularReveal({required Rect origin}) =>
       RevealTransitions.circle(origin: origin);
+
+  /// Build your own fluid transition: the incoming page is visible inside
+  /// the [path] you return for each progress value. [origin] is passed to
+  /// [path] in page coordinates.
+  ///
+  /// ```dart
+  /// RouteTransitions.shapeReveal(
+  ///   path: (size, origin, t) => Path()
+  ///     ..addOval(Rect.fromCircle(center: origin.center, radius: size.longestSide * t)),
+  /// )
+  /// ```
+  static RouteTransition shapeReveal({
+    required RevealPathBuilder path,
+    Rect? origin,
+    Color? color,
+    Duration duration = const Duration(milliseconds: 600),
+    Curve curve = Curves.easeInOutCubic,
+    SpringDescription? spring,
+  }) => RevealTransitions.shape(
+    path: path,
+    origin: origin,
+    color: color,
+    duration: duration,
+    curve: curve,
+    spring: spring,
+  );
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]
   /// elsewhere.

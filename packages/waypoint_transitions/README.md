@@ -53,7 +53,27 @@ Builder(
 )
 ```
 
-`RouteTransitions.circularReveal(origin: ...)` does the same with a clean circle.
+More fluid presets:
+
+| Preset | What it does |
+|---|---|
+| `blob` | The tapped button morphs into a wobbling blob in its colour and swells into the page. |
+| `morph` | Container transform: the tapped card's rounded rect stretches into the page. |
+| `liquidSwipe` | Onboarding-style liquid bulge that pushes in from any edge, centred on the tapped widget. |
+| `drip` | The page pours down from the top with dripping edges. |
+| `liquidFill` | The page rises from the bottom like water under a moving wave. |
+| `circularReveal` | A clean circle growing from the tap point. |
+
+All of them play in reverse on pop, swipe-back and predictive back.
+
+Write your own with `shapeReveal`: return the visible region for each progress value.
+
+```dart
+RouteTransitions.shapeReveal(
+  path: (size, origin, t) => Path()
+    ..addOval(Rect.fromCircle(center: origin.center, radius: size.longestSide * t)),
+);
+```
 
 ### Build your own
 

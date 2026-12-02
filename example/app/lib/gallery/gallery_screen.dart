@@ -35,10 +35,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
         children: [
           ListTile(
             leading: const Icon(Icons.bubble_chart_rounded),
-            title: const Text('Blob showcase'),
-            subtitle: const Text('Pages that grow out of the tapped button'),
+            title: const Text('Fluid showcase'),
+            subtitle: const Text('Blob, morph, liquid swipe, drip, fill'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/gallery/blob'),
+            onTap: () => context.push('/gallery/fluid'),
           ),
           const Divider(),
           _Section(
