@@ -1,0 +1,46 @@
+name: waypoint_workspace
+description: Monorepo for the waypoint navigation packages (working name) and the multi-module example app.
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - packages/waypoint_transitions
+  - packages/waypoint
+  - example/app
+  - example/features/home
+  - example/features/profile
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  melos: ^7.0.0
+
+melos:
+  scripts:
+    analyze:
+      description: Analyze every workspace member (fails on infos too).
+      run: flutter analyze --fatal-infos
+
+    format:
+      description: Format all Dart code.
+      run: dart format .
+
+    format:check:
+      description: Fail if any Dart file is not formatted.
+      run: dart format --output=none --set-exit-if-changed .
+
+    test:
+      description: Run tests in every member that has a test/ directory.
+      run: flutter test
+      exec:
+        concurrency: 1 # flutter holds a global lock; parallel runs only add noise
+      packageFilters:
+        dirExists: test
+
+    check:
+      description: What CI runs - format check, analyze, test.
+      steps:
+        - format:check
+        - analyze
+        - test

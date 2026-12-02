@@ -1,0 +1,38 @@
+# OS / editors
+.DS_Store
+*.swp
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+coverage/
+**/doc/api/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart.tmp
+
+# Only the workspace root keeps a lockfile
+**/pubspec.lock
+!/pubspec.lock
+
+# Platform build output (example app)
+**/android/.gradle/
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/xcuserdata/

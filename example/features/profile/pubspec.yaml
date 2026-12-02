@@ -1,0 +1,14 @@
+name: feature_profile
+description: Example feature module (profile). Depends only on waypoint, never on other features.
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:

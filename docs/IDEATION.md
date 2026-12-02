@@ -1,0 +1,290 @@
+# Ideation
+
+The design doc for the package, written before any API exists. Sections are kept separate:
+
+- **Decisions** were made by the project owner and are settled unless reopened.
+- **Proposals** are the recommended design. Names and code in them are provisional sketches, not a committed API.
+- **Open questions** still need an answer.
+
+`waypoint` / `waypoint_transitions` are working names.
+
+---
+
+## 1. Decisions
+
+Decided 2026-12-02.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Goals | Multi-module navigation, performance, and animating navigation "in every way possible": preset transitions, build-your-own, gesture-driven. |
+| 2 | Problems to fix first | Module coupling, weak transitions, jank and rebuilds. **Type safety is required.** |
+| 3 | Primary API | **Typed route classes.** A route is a small Dart class, usually kept in a lightweight contract package. URL paths are optional and exist for deep links. |
+| 4 | Code generation | **None.** Routes are hand-written classes plus one registration line. |
+| 5 | Packaging | **Layered.** A transitions package works with any Navigator, including go_router. The router package builds on it. |
+| 6 | v1 scope | Push/pop with typed results, nested flows that return a result, tabs with their own stacks, **deep links, guards, lazy modules**. Web URL sync is not in v1. |
+| 7 | First milestone | **The animation engine.** |
+| 8 | Minimum SDK | Flutter 3.35 / Dart 3.9. Raise only when a feature needs it. |
+| 9 | License | MIT, copyright Asadullah Kashif (personal project). |
+| 10 | Interop target | go_router is the router existing apps are most likely to be migrating from, so it's the first interop target. |
+| 11 | Lazy modules | On mobile, "lazy" means a module's registration, DI setup and heavy initialisation wait until first use. Real code splitting (deferred imports) is web only. No Android deferred components. |
+| 12 | Migration | Apps switch from go_router in one go, helped by a migration guide. The two routers won't run side by side. |
+| 13 | Default back gesture | Platform-native. iOS: edge swipe-back. Android: predictive back, no swipe. Full-screen swipe and other gestures are opt-in per route or app-wide. |
+| 14 | Shared elements | Our own system, not Hero. It has to fly across nested navigators and tabs, and morph shape, radius and colour. |
+
+---
+
+## 2. Milestone 1: animation engine
+
+**Goal:** prove that one transition definition can drive any route, in any Navigator, under any input (time, spring, finger, system back), with both pages animating and no dropped frames.
+
+**Package:** `packages/waypoint_transitions`. It has no dependency on the router or on go_router.
+
+### Exit criteria
+
+M1 is done when the example app shows all of these and tests cover them:
+
+1. **Works everywhere.** The same transition object works in all three places:
+   - `Navigator.push` (as a `Route`)
+   - Navigator 2.0 pages (as a `Page`)
+   - go_router's `pageBuilder` (as a `Page`)
+
+   The example app demonstrates each one.
+2. **Both pages animate.** The incoming transition decides how the outgoing page leaves, even when the outgoing page is a plain `MaterialPageRoute`.
+3. **Any transition is interactive.** Any preset or custom transition can be driven by:
+   - an edge swipe in any direction;
+   - a full-screen swipe;
+   - drag-to-dismiss.
+
+   On release, the transition completes or cancels based on the finger's velocity, and gestures give way to scrollables inside the page. Defaults are platform-native (decision 13): edge swipe on iOS, predictive back on Android; everything else is opt-in.
+4. **Android predictive back** (Android 14+) drives any transition, not only the Material default.
+5. **Timing is pluggable.** Each transition can run on a duration plus curve or on a spring simulation, and can be interrupted and reversed mid-flight.
+6. **Reduce motion is respected.** When `MediaQuery.disableAnimations` is set, every transition falls back to a configurable simple transition.
+7. **The starter catalogue is complete.** The Phase A presets in §4 all exist, along with composition operators and a fully custom builder.
+8. **Frame times are measured.**
+   - Each preset's push, pop and gesture are profiled on one low-end Android device and one 120 Hz iPhone, in profile mode, on a deliberately heavy reference page.
+   - p90/p99 build and raster times are recorded in `docs/benchmarks/`.
+9. **Tests.**
+   - Every preset has widget tests at progress 0, 0.5 and 1.
+   - The interaction tests cover gesture complete/cancel and predictive back.
+
+---
+
+## 3. Architecture (proposal)
+
+```
+app shell + feature packages
+        │
+        ▼
+waypoint                  typed routes, modules, flows, tabs, guards, deep links   (M2+)
+        │ depends on
+        ▼
+waypoint_transitions      transition model, drivers, gestures, Route/Page classes  (M1)
+        │
+        ▼
+Flutter Navigator / Overlay
+```
+
+- **Build on Flutter's Navigator** rather than a custom stack renderer. This keeps dialogs, `PopScope`, `ModalRoute.of`, Hero, accessibility, state restoration and go_router compatibility working for free. A custom renderer would buy full control over multi-page composition, but every one of those would then have to be rebuilt.
+- **The dependency only points down.** The router depends on transitions, never the other way round.
+
+### Flutter foundations (checked in the 3.35 source)
+
+| Need | Flutter hook |
+|---|---|
+| Drive a route's animation from a gesture | `TransitionRoute.controller` (`@protected`, usable in subclasses) and `navigator.didStartUserGesture()`. This is how the Cupertino back swipe works. |
+| Incoming route animates the outgoing one | `ModalRoute.delegatedTransition`. The route below receives it as `receivedTransition`. |
+| Spring / physics timing | `TransitionRoute.createSimulation({required bool forward})` |
+| Predictive back | `TransitionRoute.handleStartBackGesture` / `handleUpdateBackGestureProgress` / `handleCommitBackGesture` / `handleCancelBackGesture`, fed by `WidgetsBindingObserver.handleStartBackGesture` (widgets layer, so no Material dependency). The example's Android manifest also needs `android:enableOnBackInvokedCallback="true"`. |
+| Freeze heavy pages during a transition | `SnapshotWidget` / `SnapshotController` and `TransitionRoute.allowSnapshotting` |
+| Shader effects on live content | `ImageFilter.shader`. Only available under Impeller (`ImageFilter.isShaderFilterSupported`), so it needs a fallback. |
+| go_router interop | go_router 17's `pageBuilder` returns any `Page<dynamic>`, so a custom `Page` subclass is enough and the package needs no go_router dependency. |
+
+---
+
+## 4. Animation engine (proposal)
+
+### The core idea
+
+"Every way possible" stays manageable if three things are kept separate. Then every transition can be combined with every driver and every presentation.
+
+- **Transition:** what it looks like. A pure function of progress (0 → 1), with two halves:
+  - `enter`: how the incoming page appears;
+  - `exit`: how the outgoing page leaves.
+
+  It can also have an optional decoration layer, such as a scrim or a shared-element flight.
+- **Driver:** what moves the progress. Duration plus curve, spring, finger drag, predictive back, or any external `Animation<double>` (e.g. scroll position).
+- **Presentation:** what kind of route it is. Full page, modal sheet, dialog, popover, side panel, full-screen cover or overlay, each with its own barrier and opacity rules.
+
+### API sketch (provisional names)
+
+```dart
+// Presets
+final slide = Transitions.slide(from: AxisDirection.right);
+
+// Compose: run in parallel, tweak timing
+final fadeScale = (Transitions.fade() + Transitions.scale(begin: 0.92))
+    .withCurve(Curves.easeOutCubic);
+
+// Fully custom, controlling both pages
+final custom = Transition(
+  enter: (context, progress, child) => /* incoming page */,
+  exit: (context, progress, child) => /* outgoing page */,
+);
+
+// Drivers
+final springy = slide.withSpring(const SpringDescription(mass: 1, stiffness: 400, damping: 30));
+final swipeable = slide.interactive(
+  Gestures.edgeSwipe(AxisDirection.left) | Gestures.dragDismiss(AxisDirection.down),
+);
+
+// Plain Navigator
+Navigator.of(context).push(TransitionPageRoute(transition: swipeable, builder: (_) => const DetailScreen()));
+
+// go_router
+GoRoute(
+  path: '/detail',
+  pageBuilder: (context, state) => TransitionPage(key: state.pageKey, transition: swipeable, child: const DetailScreen()),
+);
+
+// App-wide default, via the theme
+ThemeData(pageTransitionsTheme: TransitionsTheme.all(fadeScale));
+```
+
+### Catalogue, phased
+
+| Phase | When | Contents |
+|---|---|---|
+| **A** | M1 | Slide (4 directions), fade, scale, fade-through, shared axis (x/y/z), zoom (Android style), parallax slide (iOS style), modal slide-up, none. Composition operators. Custom builder. |
+| **B** | M4 | 3D (cube, flip, door/fold, carousel), clip reveals (circular from the tap point, wipe), container transform, iOS-style stacked sheets (the page underneath scales back), depth parallax, blur scrim, and a choreography API so widgets inside a page can animate in step with route progress. |
+| **C** | M4+ | Our own shared-element system (decision 14). Elements fly across nested navigators and modules, which Hero can't do because each Navigator has its own HeroController, and morph shape, radius and colour. Shader effects (dissolve, ripple, pixelate, page curl, glitch). |
+
+Shader effects go in a separate add-on package. Shader assets declared in a package's pubspec ship inside every app that depends on it, used or not.
+
+**Gestures (from M1):** edge swipe and full-screen swipe in any direction, drag-to-dismiss, predictive back, all with scroll-conflict handling. Pinch-to-close comes later.
+
+### Transition precedence
+
+From highest to lowest:
+
+1. per-call override;
+2. from→to rule, e.g. "list → detail uses container transform" (router only);
+3. route default;
+4. module default (router only);
+5. app default;
+6. platform default.
+
+Reduce motion overrides all of these.
+
+### Cost transparency
+
+Each preset is documented with a cost tier:
+
+- **cheap:** opacity and transforms only, composited;
+- **medium:** clipping;
+- **expensive:** blur, shaders, `saveLayer`.
+
+Heavy pages can opt into snapshotting during the transition. The trade-off is that their content is frozen while it animates.
+
+---
+
+## 5. Router (proposal, M2–M3)
+
+### Typed routes and modules
+
+```dart
+// profile_api: contract package, depended on by any feature that opens profile
+class ProfileRoute extends NavRoute<bool> {
+  const ProfileRoute({required this.userId});
+  final String userId;
+}
+
+// feature_home: depends on profile_api, never on feature_profile
+final followed = await context.nav.push(ProfileRoute(userId: '42')); // bool?
+
+// feature_profile: owns the screen
+class ProfileModule extends NavModule {
+  @override
+  void register(Routes routes) {
+    routes.add<ProfileRoute>(
+      (r) => ProfileScreen(userId: r.userId),
+      transition: Transitions.sharedAxis(SharedAxis.x),
+      // Deep link codec: hand-written, since there is no codegen.
+      path: '/profile/:userId',
+      decode: (p) => ProfileRoute(userId: p.string('userId')),
+      encode: (r) => {'userId': r.userId},
+    );
+  }
+}
+
+// app shell
+WaypointApp(modules: [HomeModule(), ProfileModule()], initial: const HomeRoute());
+```
+
+- **Resolution:** `push` looks up the builder by the route's type, a constant-time map lookup with no string matching. Paths are parsed only for deep links.
+- **Missing registrations:** pushing an unregistered route throws an error that names the route and says which module should register it. A test helper asserts that every contract route is registered.
+- **Results:** `push` returns `Future<R?>`.
+- **Flows:** a module-owned nested stack (onboarding, checkout) that completes with a typed result.
+- **Tabs:** a shell with one stack per tab. Tabs build lazily, and tab switches are animated by the same engine.
+- **Guards:** async, at route, module or app level. They can allow the navigation or redirect to another typed route.
+- **Deep links:** URI → typed route through each route's codec, plus a stack builder that puts the right back stack behind it.
+- **Without a BuildContext:**
+  - `context.nav` for widgets;
+  - an injectable navigator object for blocs and services;
+  - a fake navigator for unit tests that records pushes.
+- **Agnostic to DI and state management:** modules get `onEnter` / `onExit` lifecycle hooks for setting up and tearing down DI scopes. There is no built-in container.
+- **Observers:** typed route events for analytics and screen tracking.
+
+### Dependency rule
+
+- Features depend on the router, the transitions package and **contract packages**, never on another feature's implementation.
+- The app shell depends on everything.
+- The example app gets `*_api` contract packages in M2.
+
+---
+
+## 6. Performance (proposal)
+
+These are hypotheses to measure, not claims.
+
+| Hypothesis | How it's measured |
+|---|---|
+| Typed push costs a map lookup; only deep links pay for path parsing. | Microbenchmarks (`benchmark_harness`): resolution and deep-link decode with 500 registered routes. |
+| Push/pop rebuilds only the pages that changed; screens don't rebuild when unrelated navigation state changes. | Widget tests that count builds per push/pop. |
+| Composited transitions plus optional snapshotting keep heavy pages under the frame budget. | `integration_test` + `traceAction` + `TimelineSummary` in profile mode: p90/p99 build and raster times per preset for push, pop and gesture. |
+| Startup doesn't grow with the number of modules. | Startup trace with 1 vs 50 registered modules. |
+| Faster than the alternatives. | A comparison app with the same screens on go_router and auto_route (M5). |
+
+---
+
+## 7. Interop and adoption
+
+- **The transitions package is the on-ramp.** It ships `Page`, `Route` and `PageTransitionsBuilder` types, so an existing go_router app can adopt the animations without touching its routing. go_router is a dependency of the example app only.
+- **Router migration is per app** (decision 12). A go_router → waypoint migration guide ships with M5. Typed routes keep the switch mostly mechanical.
+
+## 8. Non-goals for v1
+
+- Syncing the web address bar and browser history. The deep-link codecs make it straightforward to add after v1.
+- Code generation.
+- A dependency injection container or a state management solution. Only lifecycle hooks are provided.
+- Replacing Flutter's Navigator with a custom stack renderer.
+- Running go_router and waypoint side by side in one app.
+- Android Play Store deferred components.
+
+## 9. Roadmap
+
+| Milestone | Contents |
+|---|---|
+| M0 | Repo setup. **Done.** |
+| M1 | Animation engine (§2). |
+| M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
+| M3 | Guards, deep links, lazy modules. |
+| M4 | Animation phases B and C, shared elements, shader add-on package. |
+| M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
+| Later | Web URL sync, pinch-to-close, optional code generator. |
+
+---
+
+## 10. Open questions
+
+1. **Final names** for the router and transitions packages.
+2. **Device baseline for frame budgets.** Which specific low-end Android device should we test on (§2 criterion 8)?

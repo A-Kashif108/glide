@@ -1,0 +1,18 @@
+name: waypoint_transitions
+description: Navigation transitions for Flutter that work with any Navigator, including go_router. Gesture-driven, predictive-back aware, composable.
+version: 0.0.1
+# Working name. Remove publish_to once the final name is chosen and the package is ready.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

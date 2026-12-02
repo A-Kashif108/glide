@@ -1,0 +1,24 @@
+name: example_app
+description: App shell that composes feature modules to exercise waypoint.
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:
+  waypoint_transitions:
+  feature_home:
+  feature_profile:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
