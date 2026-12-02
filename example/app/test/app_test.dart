@@ -1,14 +1,92 @@
 import 'package:example_app/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+String location(WidgetTester tester) => GoRouter.of(
+  tester.element(find.byType(Navigator).first),
+).state.uri.toString();
+
+Future<void> openGallery(WidgetTester tester) async {
+  await tester.pumpWidget(const ExampleApp());
+  await tester.tap(find.text('Transition gallery'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('home opens the profile feature', (tester) async {
+  testWidgets('home opens the profile feature through go_router', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ExampleApp());
-    expect(find.text('Home'), findsOneWidget);
-
     await tester.tap(find.text('Open profile'));
     await tester.pumpAndSettle();
-
     expect(find.text('Profile feature'), findsOneWidget);
+    expect(location(tester), '/profile');
+  });
+
+  testWidgets(
+    'swiping back keeps go_router in sync',
+    (tester) async {
+      await tester.pumpWidget(const ExampleApp());
+      await tester.tap(find.text('Open profile'));
+      await tester.pumpAndSettle();
+
+      await tester.timedDragFrom(
+        const Offset(5, 300),
+        const Offset(600, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Profile feature'), findsNothing);
+      expect(find.text('Open profile'), findsOneWidget);
+      expect(location(tester), '/');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets('gallery opens a demo through go_router', (tester) async {
+    await openGallery(tester);
+    await tester.scrollUntilVisible(find.text('Zoom'), 200);
+    await tester.tap(find.text('Zoom'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zoom · 1'), findsOneWidget);
+    expect(location(tester), startsWith('/gallery/demo?preset=zoom'));
+
+    await tester.tap(find.text('Push another'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zoom · 2'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zoom · 1'), findsOneWidget);
+  });
+
+  testWidgets('gallery opens a demo with Navigator.push', (tester) async {
+    await openGallery(tester);
+    await tester.tap(find.text('Navigator.push'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Cube (custom)'), 200);
+    await tester.tap(find.text('Cube (custom)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cube (custom) · 1'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transition gallery'), findsOneWidget);
+  });
+
+  testWidgets('Pages API demo pushes and pops its own stack', (tester) async {
+    await openGallery(tester);
+    await tester.tap(find.byTooltip('Pages API demo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pages API · step 1'), findsOneWidget);
+
+    await tester.tap(find.text('Next step'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pages API · step 2'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Pages API · step 1'), findsOneWidget);
   });
 }

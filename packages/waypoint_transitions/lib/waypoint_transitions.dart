@@ -1,4 +1,16 @@
 /// Navigation transitions that work with any Navigator, including go_router.
 ///
-/// Milestone 1 of the project; see docs/IDEATION.md at the repo root.
+/// * [RouteTransition] describes how both pages look and move.
+/// * [RouteTransitions] holds ready-made presets.
+/// * [TransitionPageRoute] runs one with `Navigator.push`; [TransitionPage]
+///   runs one with the Pages API or go_router's `pageBuilder`.
+/// * [BackGesture] makes any transition interactive. Android predictive back
+///   works out of the box.
 library;
+
+export 'src/back_gesture.dart' show BackGesture;
+export 'src/presets.dart' show RouteTransitions, SharedAxis;
+export 'src/route_transition.dart'
+    show PageAnimationBuilder, RouteTransition, TransitionEdge;
+export 'src/transition_route.dart'
+    show RouteTransitionMixin, TransitionPage, TransitionPageRoute;

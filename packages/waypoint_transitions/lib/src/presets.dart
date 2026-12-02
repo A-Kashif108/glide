@@ -1,0 +1,276 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import 'back_gesture.dart';
+import 'route_transition.dart';
+
+/// The axis a [RouteTransitions.sharedAxis] transition moves along.
+enum SharedAxis {
+  /// Horizontal: pages slide sideways while cross-fading.
+  horizontal,
+
+  /// Vertical: pages slide up and down while cross-fading.
+  vertical,
+
+  /// Depth: pages scale in and out while cross-fading.
+  scaled,
+}
+
+/// Ready-made transitions. Every preset can be combined with `+`, retimed,
+/// put on a spring, and driven by any gesture.
+abstract final class RouteTransitions {
+  /// Used when the platform asks for reduced motion and the transition has
+  /// no fallback of its own.
+  static final RouteTransition reducedMotionFallback = fade();
+
+  /// The incoming page fades in. The page underneath stays still.
+  static RouteTransition fade() => RouteTransition(
+    enter: (context, animation, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+
+  /// The incoming page slides in from [from].
+  ///
+  /// The page underneath can drift the other way by [exitShift] (a fraction
+  /// of its size) and darken by up to [exitDim] (0 to 1).
+  static RouteTransition slide({
+    TransitionEdge from = TransitionEdge.end,
+    double exitShift = 0,
+    double exitDim = 0,
+  }) {
+    return RouteTransition(
+      enter: (context, animation, child) => SlideTransition(
+        position: animation.drive(
+          Tween<Offset>(
+            begin: from.toOffset(Directionality.of(context)),
+            end: Offset.zero,
+          ),
+        ),
+        child: child,
+      ),
+      exit: exitShift == 0 && exitDim == 0
+          ? null
+          : (context, animation, child) {
+              Widget result = child;
+              if (exitDim > 0) result = _Dim(animation, exitDim, result);
+              if (exitShift > 0) {
+                result = SlideTransition(
+                  position: animation.drive(
+                    Tween<Offset>(
+                      begin: Offset.zero,
+                      end:
+                          from.opposite.toOffset(Directionality.of(context)) *
+                          exitShift,
+                    ),
+                  ),
+                  child: result,
+                );
+              }
+              return result;
+            },
+    );
+  }
+
+  /// iOS-style push: the new page slides in over the old one, which drifts a
+  /// third of the way back and darkens slightly.
+  static RouteTransition parallax({TransitionEdge from = TransitionEdge.end}) =>
+      slide(
+        from: from,
+        exitShift: 1 / 3,
+        exitDim: 0.1,
+      ).withTiming(duration: const Duration(milliseconds: 400));
+
+  /// The incoming page grows from [begin] to full size around [alignment].
+  static RouteTransition scale({
+    double begin = 0.85,
+    Alignment alignment = Alignment.center,
+  }) => RouteTransition(
+    enter: (context, animation, child) => ScaleTransition(
+      scale: animation.drive(Tween<double>(begin: begin, end: 1)),
+      alignment: alignment,
+      child: child,
+    ),
+  );
+
+  /// Android-style zoom: the new page grows and fades in while the old one
+  /// grows slightly past full size.
+  static RouteTransition zoom() => RouteTransition(
+    enter: (context, animation, child) => FadeTransition(
+      opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
+      child: ScaleTransition(
+        scale: animation.drive(Tween<double>(begin: 0.85, end: 1)),
+        child: child,
+      ),
+    ),
+    exit: (context, animation, child) => ScaleTransition(
+      scale: animation.drive(Tween<double>(begin: 1, end: 1.05)),
+      child: child,
+    ),
+  );
+
+  /// Material fade-through: the old page fades out, then the new one fades
+  /// and scales in. For switching between unrelated pages.
+  ///
+  /// [fillColor] shows between the two fades; pass your theme's surface
+  /// colour.
+  static RouteTransition fadeThrough({
+    Color fillColor = const Color(0xFFFFFFFF),
+  }) => RouteTransition(
+    enter: (context, animation, child) {
+      final Animation<double> late = animation.drive(
+        CurveTween(curve: const Interval(0.35, 1)),
+      );
+      return FadeTransition(
+        opacity: late,
+        child: ScaleTransition(
+          scale: late.drive(Tween<double>(begin: 0.92, end: 1)),
+          child: child,
+        ),
+      );
+    },
+    exit: (context, animation, child) => ColoredBox(
+      color: fillColor,
+      child: FadeTransition(
+        opacity: animation.drive(
+          Tween<double>(
+            begin: 1,
+            end: 0,
+          ).chain(CurveTween(curve: const Interval(0, 0.35))),
+        ),
+        child: child,
+      ),
+    ),
+  );
+
+  /// Material shared axis: both pages move along [axis] while the old one
+  /// fades out and the new one fades in. For pages with a spatial or
+  /// navigational relationship.
+  ///
+  /// [fillColor] shows between the two fades; pass your theme's surface
+  /// colour.
+  static RouteTransition sharedAxis(
+    SharedAxis axis, {
+    Color fillColor = const Color(0xFFFFFFFF),
+  }) {
+    const double travel = 30;
+    const Interval fadeIn = Interval(0.3, 1);
+    const Interval fadeOut = Interval(0, 0.3);
+
+    Offset shift(BuildContext context) => switch (axis) {
+      SharedAxis.horizontal =>
+        TransitionEdge.end.toOffset(Directionality.of(context)) * travel,
+      SharedAxis.vertical => const Offset(0, travel),
+      SharedAxis.scaled => Offset.zero,
+    };
+
+    return RouteTransition(
+      enter: (context, animation, child) {
+        Widget result = child;
+        result = switch (axis) {
+          SharedAxis.scaled => ScaleTransition(
+            scale: animation.drive(Tween<double>(begin: 0.8, end: 1)),
+            child: result,
+          ),
+          _ => _Translate(animation, shift(context), Offset.zero, result),
+        };
+        return FadeTransition(
+          opacity: animation.drive(CurveTween(curve: fadeIn)),
+          child: result,
+        );
+      },
+      exit: (context, animation, child) {
+        Widget result = child;
+        result = switch (axis) {
+          SharedAxis.scaled => ScaleTransition(
+            scale: animation.drive(Tween<double>(begin: 1, end: 1.1)),
+            child: result,
+          ),
+          _ => _Translate(animation, Offset.zero, -shift(context), result),
+        };
+        return ColoredBox(
+          color: fillColor,
+          child: FadeTransition(
+            opacity: animation.drive(
+              Tween<double>(begin: 1, end: 0).chain(CurveTween(curve: fadeOut)),
+            ),
+            child: result,
+          ),
+        );
+      },
+    );
+  }
+
+  /// A sheet-style page that slides up from the bottom. On iOS and macOS it
+  /// can be dragged down to dismiss; elsewhere it uses the system back.
+  static RouteTransition modal() => slide(from: TransitionEdge.bottom).copyWith(
+    duration: const Duration(milliseconds: 350),
+    gestures: switch (defaultTargetPlatform) {
+      TargetPlatform.iOS ||
+      TargetPlatform.macOS => const [BackGesture.dragToDismiss()],
+      _ => const [],
+    },
+  );
+
+  /// The platform's native look: [parallax] on iOS and macOS, [zoom]
+  /// elsewhere.
+  static RouteTransition adaptive() => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => parallax(),
+    _ => zoom(),
+  };
+
+  /// No animation: the page appears and disappears instantly.
+  static RouteTransition none() =>
+      const RouteTransition(duration: Duration.zero);
+}
+
+/// Darkens [child] by up to [maxOpacity] as [animation] goes to 1.
+class _Dim extends StatelessWidget {
+  const _Dim(this.animation, this.maxOpacity, this.child);
+
+  final Animation<double> animation;
+  final double maxOpacity;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: FadeTransition(
+              opacity: animation.drive(
+                Tween<double>(begin: 0, end: maxOpacity),
+              ),
+              child: const ColoredBox(color: Color(0xFF000000)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Moves [child] by a fixed number of pixels between [begin] and [end].
+class _Translate extends AnimatedWidget {
+  const _Translate(
+    Animation<double> animation,
+    this.begin,
+    this.end,
+    this.child,
+  ) : super(listenable: animation);
+
+  final Offset begin;
+  final Offset end;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double t = (listenable as Animation<double>).value;
+    return Transform.translate(
+      offset: Offset.lerp(begin, end, t)!,
+      child: child,
+    );
+  }
+}

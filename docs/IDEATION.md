@@ -55,7 +55,7 @@ M1 is done when the example app shows all of these and tests cover them:
    - a full-screen swipe;
    - drag-to-dismiss.
 
-   On release, the transition completes or cancels based on the finger's velocity, and gestures give way to scrollables inside the page. Defaults are platform-native (decision 13): edge swipe on iOS, predictive back on Android; everything else is opt-in.
+   On release, the transition completes or cancels based on the finger's velocity, and gestures give way to scrollables inside the page that scroll on the same axis. Defaults are platform-native (decision 13): edge swipe on iOS, predictive back on Android; everything else is opt-in.
 4. **Android predictive back** (Android 14+) drives any transition, not only the Material default.
 5. **Timing is pluggable.** Each transition can run on a duration plus curve or on a spring simulation, and can be interrupted and reversed mid-flight.
 6. **Reduce motion is respected.** When `MediaQuery.disableAnimations` is set, every transition falls back to a configurable simple transition.
@@ -66,6 +66,20 @@ M1 is done when the example app shows all of these and tests cover them:
 9. **Tests.**
    - Every preset has widget tests at progress 0, 0.5 and 1.
    - The interaction tests cover gesture complete/cancel and predictive back.
+
+### Status (2026-12-02, branch `m1-animation-engine`)
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Works everywhere | **Done.** Tested with `Navigator.push`, the Pages API and go_router; the example app uses all three. |
+| 2 | Both pages animate | **Done**, including over a plain `MaterialPageRoute`. Limits: a *foreign* route underneath whose result type is incompatible with ours (e.g. `MaterialPageRoute<int>` under a `<String>` route) stays still, because Flutter's own hand-over checks the type; between our own routes it always works. A route with `fullscreenDialog: true` doesn't animate the page underneath and can't be swiped or predictive-backed (Flutter semantics). |
+| 3 | Any transition is interactive | **Done**, narrowed: a full-page swipe or drag-to-dismiss loses to a scrollable on the same axis. Handing the drag over when the scrollable reaches its edge (e.g. drag down a list that is already at the top) is not built yet. |
+| 4 | Predictive back | **Done in tests** (driven through the same engine messages Flutter's own tests use), including nested navigators. **Not yet checked on a physical Android 14+ device.** |
+| 5 | Pluggable timing | **Done**: curve or spring, finger velocity carried into the spring (tested: a fast release pops faster than a slow one from the same point), reversal mid-flight without a jump. Navigation that happens during a gesture (a push, or the route being removed) settles the page and releases the gesture state. |
+| 6 | Reduce motion | **Done.** |
+| 7 | Starter catalogue | **Done**: every Phase A preset, `+`, `interval`, and a custom cube transition in the example. |
+| 8 | Frame times measured | **Harness only.** `example/app/integration_test/transition_perf_test.dart` is written but has not been run; it needs real devices (see `docs/benchmarks/`). |
+| 9 | Tests | **Done**: 67 engine tests and 5 example-app tests. Every preset is checked at exactly 50% (pinned via predictive back) for both pages' position, scale and opacity, and pushed and popped end to end. Mid-transition frames of the main presets were also rendered to images and checked by eye. |
 
 ---
 
@@ -115,40 +129,42 @@ Flutter Navigator / Overlay
 - **Driver:** what moves the progress. Duration plus curve, spring, finger drag, predictive back, or any external `Animation<double>` (e.g. scroll position).
 - **Presentation:** what kind of route it is. Full page, modal sheet, dialog, popover, side panel, full-screen cover or overlay, each with its own barrier and opacity rules.
 
-### API sketch (provisional names)
+### API (as built in M1; names provisional until publishing)
 
 ```dart
 // Presets
-final slide = Transitions.slide(from: AxisDirection.right);
+final slide = RouteTransitions.slide(from: TransitionEdge.end);
 
-// Compose: run in parallel, tweak timing
-final fadeScale = (Transitions.fade() + Transitions.scale(begin: 0.92))
-    .withCurve(Curves.easeOutCubic);
+// Compose (left wraps right), retime, or play part of the progress
+final fadeScale = (RouteTransitions.fade() + RouteTransitions.scale(begin: 0.92))
+    .withTiming(curve: Curves.easeOutCubic);
+final staggered = RouteTransitions.fade().interval(0, 0.5) + RouteTransitions.slide();
 
 // Fully custom, controlling both pages
-final custom = Transition(
-  enter: (context, progress, child) => /* incoming page */,
-  exit: (context, progress, child) => /* outgoing page */,
+final custom = RouteTransition(
+  enter: (context, animation, child) => /* incoming page */,
+  exit: (context, animation, child) => /* page underneath */,
 );
 
 // Drivers
-final springy = slide.withSpring(const SpringDescription(mass: 1, stiffness: 400, damping: 30));
-final swipeable = slide.interactive(
-  Gestures.edgeSwipe(AxisDirection.left) | Gestures.dragDismiss(AxisDirection.down),
-);
+final springy = slide.withSpring(); // or withSpring(SpringDescription(...))
+final swipeable = slide.withGestures(const [
+  BackGesture.edge(),            // iOS-style, from the start edge
+  BackGesture.dragToDismiss(),   // down, anywhere on the page
+]);
+// Android predictive back is on by default: copyWith(predictiveBack: false) to opt out.
 
 // Plain Navigator
 Navigator.of(context).push(TransitionPageRoute(transition: swipeable, builder: (_) => const DetailScreen()));
 
-// go_router
+// go_router (or any Pages API router)
 GoRoute(
   path: '/detail',
   pageBuilder: (context, state) => TransitionPage(key: state.pageKey, transition: swipeable, child: const DetailScreen()),
 );
-
-// App-wide default, via the theme
-ThemeData(pageTransitionsTheme: TransitionsTheme.all(fadeScale));
 ```
+
+Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, and `BackGesture.pinch`.
 
 ### Catalogue, phased
 
@@ -207,7 +223,7 @@ class ProfileModule extends NavModule {
   void register(Routes routes) {
     routes.add<ProfileRoute>(
       (r) => ProfileScreen(userId: r.userId),
-      transition: Transitions.sharedAxis(SharedAxis.x),
+      transition: RouteTransitions.sharedAxis(SharedAxis.horizontal),
       // Deep link codec: hand-written, since there is no codegen.
       path: '/profile/:userId',
       decode: (p) => ProfileRoute(userId: p.string('userId')),
@@ -275,7 +291,7 @@ These are hypotheses to measure, not claims.
 | Milestone | Contents |
 |---|---|
 | M0 | Repo setup. **Done.** |
-| M1 | Animation engine (§2). |
+| M1 | Animation engine (§2). **In progress:** code and tests done; device benchmarks and on-device predictive back pending. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
