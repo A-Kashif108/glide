@@ -4,11 +4,12 @@ import 'package:flutter/widgets.dart';
 
 import 'transition_route.dart';
 
+/// Progress by which a reveal's shape fully covers its origin (reveal
+/// presets fade their shape in over the first 6%).
+const double _sourceCovered = 0.08;
+
 /// M3 standard easing, for elements moving out of the way.
 const Curve _standard = Cubic(0.2, 0, 0, 1);
-
-/// M3 emphasized decelerate, for elements arriving.
-const Curve _emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
 
 /// How one element moves while its page transitions.
 ///
@@ -33,17 +34,22 @@ class ElementMotion {
   });
 
   /// Outgoing default: elements ripple away from the transition's origin,
-  /// nearest first, shrinking and dimming a little. The element the
-  /// transition grows from hides, since the new page takes its place.
+  /// nearest first, shrinking a little. The element the transition grows
+  /// from hides, since the new page takes its place.
+  ///
+  /// Follows the transition's own easing (linear [curve]) so it moves as one
+  /// with it. Keeps full opacity by default: the covering transition already
+  /// dims the page, and a translucent element costs an offscreen layer per
+  /// frame.
   const ElementMotion.recede({
-    this.push = 28,
-    this.scale = 0.92,
-    this.opacity = 0.55,
-    this.stagger = 0.35,
-    this.span = 0.55,
+    this.push = 24,
+    this.scale = 0.94,
+    this.opacity = 1,
+    this.stagger = 0.25,
+    this.span = 0.75,
   }) : offset = Offset.zero,
        start = 0,
-       curve = _standard,
+       curve = Curves.linear,
        hideSource = true;
 
   /// A stronger outgoing motion: elements are blown away from the origin
@@ -52,24 +58,24 @@ class ElementMotion {
     this.push = 110,
     this.scale = 0.8,
     this.opacity = 0,
-    this.stagger = 0.3,
-    this.span = 0.6,
+    this.stagger = 0.25,
+    this.span = 0.75,
   }) : offset = Offset.zero,
        start = 0,
-       curve = _standard,
+       curve = Curves.linear,
        hideSource = true;
 
   /// Incoming default: elements rise into place and fade in, top to bottom,
   /// after the page's container has mostly opened.
   const ElementMotion.rise({
-    this.offset = const Offset(0, 24),
+    this.offset = const Offset(0, 20),
     this.opacity = 0,
-    this.start = 0.25,
-    this.stagger = 0.3,
-    this.span = 0.45,
+    this.start = 0.3,
+    this.stagger = 0.2,
+    this.span = 0.5,
   }) : push = 0,
        scale = 1,
-       curve = _emphasizedDecelerate,
+       curve = Curves.easeOutCubic,
        hideSource = false;
 
   /// Only fades. As an exit motion, fades out; as an enter motion, fades in.
@@ -200,7 +206,7 @@ class _TransitionReactionState extends State<TransitionReaction> {
     // Follow the covering transition's own eased progress when it's ours,
     // so elements stay in step with it (and track a finger linearly).
     final double exitT =
-        covering?.progress.value ??
+        covering?.coveringProgress ??
         (secondary.isDismissed ? 0 : _standard.transform(secondary.value));
     if (exit != null && exitT > 0) {
       final double t = exitT;
@@ -220,9 +226,12 @@ class _TransitionReactionState extends State<TransitionReaction> {
           origin != null &&
           rect != null &&
           rect.contains(origin.center)) {
-        // The new page grows out of this element: hide it almost at once,
-        // and bring it back only as the page lands back on it.
-        opacity *= 1 - (t / 0.05).clamp(0.0, 1.0);
+        // The new page grows out of this element. Keep it fully visible
+        // until the growing shape (drawn in its colour, right on top of it)
+        // has fully appeared, then hide it underneath: a crossfade here
+        // would blink the element for a frame or two. On the way back it
+        // reappears just before the shape fades off it.
+        if (t >= _sourceCovered) opacity = 0;
       }
     }
 

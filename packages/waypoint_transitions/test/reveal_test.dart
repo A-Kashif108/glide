@@ -48,7 +48,7 @@ void main() {
 
       nav.currentState!.pop();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 380));
       expect(revealed(tester, const Offset(5, 5)), isFalse);
       await tester.pumpAndSettle();
       expect(find.text('b'), findsNothing);

@@ -146,9 +146,17 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
 
   /// Wraps the page underneath in this route's exit half.
   Widget buildExit(BuildContext context, Widget child) {
+    // On its first frame Flutter builds a new route offstage at full
+    // progress, only to measure it. That must not show on the visible page
+    // underneath, or it jumps to "fully covered" for one frame.
+    if (offstage) return child;
     final PageAnimationBuilder? exit = _visuals(context).exit;
     return exit == null ? child : exit(context, progress, child);
   }
+
+  /// [progress] as the page underneath should see it: 0 while this route is
+  /// still offstage being measured.
+  double get coveringProgress => offstage ? 0 : progress.value;
 
   @override
   Widget buildPage(

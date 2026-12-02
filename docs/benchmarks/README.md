@@ -55,3 +55,16 @@ Each preset: 3 rounds of (push → programmatic pop, push → finger swipe-back)
 ### iPhone (iOS 27)
 
 Not run. The app installed, but `flutter drive` could not connect to it: the app sat on its launch screen and the VM service was never discovered. Likely cause: Flutter 3.35 tooling with iOS 27 (not yet confirmed).
+
+### Fluid showcase (blob + reacting elements), moto g06 power
+
+`integration_test/fluid_perf_test.dart` opens and closes Send and Rewards three times each.
+
+Findings that changed the code:
+- **Full-screen fades cost a layer every frame.** The page-underneath dim and the incoming page's fade-in now paint a translucent colour instead.
+- **The M3 emphasized curve finished the visible part of a reveal in about 180 ms** of a 600 ms transition, which read as a jump. Reveals now use a symmetric ease-in-out, so visible motion spans about 470 ms.
+- **The first frame after a push leaked onto the page underneath** (the offstage measuring frame at full progress), so the page jumped to fully covered for one frame. Fixed and tested.
+
+Still open:
+- **The first frame after the tap builds the new page,** at 20–35 ms build time: one dropped frame.
+- **The first open of a screen drops a few more raster frames (18–27 ms)** than later opens. This looks like one-time GPU setup, but it isn't confirmed.

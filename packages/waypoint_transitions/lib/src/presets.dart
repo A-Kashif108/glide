@@ -219,17 +219,13 @@ abstract final class RouteTransitions {
   /// blob filled with [color], swells to fill the page, and the page fades
   /// in through it. Popping shrinks it back into the button.
   ///
-  /// Runs on a [spring] by default for a fluid feel.
+  /// Eases in and out over 650ms; pass [spring] for physics timing.
   static RouteTransition blob({
     required Rect origin,
     Color? color,
     double originRadius = 20,
     double wobble = 0.14,
-    SpringDescription spring = const SpringDescription(
-      mass: 1,
-      stiffness: 160,
-      damping: 26,
-    ),
+    SpringDescription? spring,
   }) => RevealTransitions.blob(
     origin: origin,
     color: color,
@@ -245,11 +241,7 @@ abstract final class RouteTransitions {
     required Rect origin,
     Color? color,
     double originRadius = 16,
-    SpringDescription spring = const SpringDescription(
-      mass: 1,
-      stiffness: 200,
-      damping: 29,
-    ),
+    SpringDescription? spring,
   }) => RevealTransitions.morph(
     origin: origin,
     color: color,
@@ -336,17 +328,18 @@ class _Dim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Translucent colour rather than FadeTransition: no offscreen layer.
     return Stack(
       fit: StackFit.passthrough,
       children: [
         child,
         Positioned.fill(
           child: IgnorePointer(
-            child: FadeTransition(
-              opacity: animation.drive(
-                Tween<double>(begin: 0, end: maxOpacity),
+            child: AnimatedBuilder(
+              animation: animation,
+              builder: (context, _) => ColoredBox(
+                color: Color.fromRGBO(0, 0, 0, maxOpacity * animation.value),
               ),
-              child: const ColoredBox(color: Color(0xFF000000)),
             ),
           ),
         ),

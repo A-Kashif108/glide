@@ -91,7 +91,8 @@ void main() {
       (near - nearRect.center).distance,
       greaterThan((far - farRect.center).distance),
     );
-    expect(opacityOf(tester, 'near'), lessThan(1));
+    // Recede keeps full opacity (the covering transition dims the page).
+    expect(opacityOf(tester, 'near'), 1);
   }, variant: android);
 
   testWidgets('the source element hides while covered', (tester) async {
@@ -99,11 +100,32 @@ void main() {
     expect(opacityOf(tester, 'send'), 0);
   }, variant: android);
 
+  testWidgets('the source stays fully visible until the shape covers it', (
+    tester,
+  ) async {
+    // Any crossfade here shows as a blink right after the tap.
+    await holdCovered(tester, 0.04);
+    expect(opacityOf(tester, 'send'), 1);
+  }, variant: android);
+
   testWidgets('fully covered siblings reach the recede state', (tester) async {
     await holdCovered(tester, 0.99); // at 1.0 the page is offstage
-    expect(opacityOf(tester, 'far'), closeTo(0.55, 1e-6));
+    expect(opacityOf(tester, 'far'), 1);
     final Offset moved = centerOf(tester, 'far') - farRect.center;
-    expect(moved.distance, closeTo(28, 1e-6));
+    expect(moved.distance, closeTo(24, 1e-6));
+    final Size size = tester.getSize(
+      find
+          .ancestor(of: find.text('far'), matching: find.byType(ColoredBox))
+          .first,
+    );
+    // getSize is layout size; check the painted size via the rect instead.
+    final Rect painted = tester.getRect(
+      find
+          .ancestor(of: find.text('far'), matching: find.byType(ColoredBox))
+          .first,
+    );
+    expect(size, farRect.size);
+    expect(painted.width / farRect.width, closeTo(0.94, 1e-6));
   }, variant: android);
 
   testWidgets('popping returns every element exactly to rest', (tester) async {
@@ -148,6 +170,29 @@ void main() {
     );
     expect(tester.getTopLeft(find.text('bottom row')).dy, greaterThan(540));
   }, variant: android);
+
+  testWidgets('the first frame after a push does not jump the page '
+      'underneath', (tester) async {
+    // Flutter builds a new route once offstage at full progress to measure
+    // it. That frame must not leak onto the visible page below.
+    final nav = await pumpApp(tester, home: home());
+    nav.currentState!.push(
+      TransitionPageRoute<void>(
+        transition: RouteTransitions.blob(origin: sendRect, color: Colors.pink),
+        builder: (_) => const Screen(label: 'detail'),
+      ),
+    );
+    await tester.pump(); // the offstage measuring frame
+    expect(centerOf(tester, 'far'), farRect.center);
+    expect(opacityOf(tester, 'send'), 1);
+    // No dimming of the page underneath either.
+    final Iterable<ColoredBox> dims = tester
+        .widgetList<ColoredBox>(find.byType(ColoredBox))
+        .where(
+          (box) => box.color.r == 0 && box.color.g == 0 && box.color.b == 0,
+        );
+    expect(dims.every((box) => box.color.a == 0), isTrue);
+  });
 
   testWidgets('reduced motion leaves elements still', (tester) async {
     final nav = await pumpApp(tester, home: home(), disableAnimations: true);

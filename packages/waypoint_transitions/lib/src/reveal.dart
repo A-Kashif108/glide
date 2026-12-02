@@ -38,14 +38,6 @@ abstract final class TransitionOrigin {
 typedef RevealPathBuilder =
     Path Function(Size size, Rect origin, double progress);
 
-/// The springs used by the fluid presets. Critically damped: an overshoot
-/// past closed would leave the shape sitting over its origin.
-const SpringDescription _fluidSpring = SpringDescription(
-  mass: 1,
-  stiffness: 160,
-  damping: 26,
-);
-
 /// Implementation of the reveal presets on `RouteTransitions`.
 abstract final class RevealTransitions {
   /// The general engine: the incoming page is visible inside [path].
@@ -56,10 +48,16 @@ abstract final class RevealTransitions {
     Interval colorFade = const Interval(0.35, 0.8, curve: Curves.easeOut),
     Interval? contentFadeIn,
     Duration duration = const Duration(milliseconds: 600),
+    Duration reverseDuration = const Duration(milliseconds: 480),
+    // Symmetric ease-in-out: the visible part of a reveal is the middle of
+    // the motion, so this spreads it over most of the duration. Front-loaded
+    // curves (like M3 emphasized) finish the visible part in the first third
+    // and read as a jump cut.
     Curve curve = Curves.easeInOutCubic,
     SpringDescription? spring,
   }) => RouteTransition(
     duration: duration,
+    reverseDuration: reverseDuration,
     curve: curve,
     spring: spring,
     origin: origin,
@@ -78,7 +76,8 @@ abstract final class RevealTransitions {
   /// A circle that grows from [origin]'s centre until it covers the page.
   static RouteTransition circle({required Rect origin}) => shape(
     origin: origin,
-    duration: const Duration(milliseconds: 450),
+    duration: const Duration(milliseconds: 500),
+    reverseDuration: const Duration(milliseconds: 420),
     contentFadeIn: const Interval(0, 0.4),
     path: (size, origin, t) {
       final double start = origin.shortestSide / 2;
@@ -94,12 +93,13 @@ abstract final class RevealTransitions {
     Color? color,
     double originRadius = 20,
     double wobble = 0.14,
-    SpringDescription spring = _fluidSpring,
+    SpringDescription? spring,
   }) => shape(
     origin: origin,
     color: color,
     contentFadeIn: color == null ? const Interval(0, 0.4) : null,
-    duration: const Duration(milliseconds: 700),
+    duration: const Duration(milliseconds: 650),
+    reverseDuration: const Duration(milliseconds: 520),
     spring: spring,
     path: (size, origin, t) => _blobPath(size, origin, t, originRadius, wobble),
   );
@@ -109,16 +109,14 @@ abstract final class RevealTransitions {
     required Rect origin,
     Color? color,
     double originRadius = 16,
-    SpringDescription spring = const SpringDescription(
-      mass: 1,
-      stiffness: 200,
-      damping: 29,
-    ),
+    SpringDescription? spring,
   }) => shape(
     origin: origin,
     color: color,
     colorFade: const Interval(0.15, 0.6, curve: Curves.easeOut),
     contentFadeIn: color == null ? const Interval(0, 0.3) : null,
+    duration: const Duration(milliseconds: 550),
+    reverseDuration: const Duration(milliseconds: 450),
     spring: spring,
     path: (size, origin, t) {
       final Rect rect = Rect.lerp(origin, Offset.zero & size, t)!;
@@ -136,7 +134,8 @@ abstract final class RevealTransitions {
     SpringDescription? spring,
   }) => RouteTransition(
     duration: const Duration(milliseconds: 800),
-    curve: Curves.easeInOut,
+    reverseDuration: const Duration(milliseconds: 650),
+    curve: Curves.easeInOutCubic,
     spring: spring,
     origin: origin,
     enter: (context, animation, child) {
@@ -179,15 +178,19 @@ abstract final class RevealTransitions {
     Animation<double> animation,
     Widget child,
   ) {
+    // A translucent colour, not a FadeTransition: fading a full-screen box
+    // costs an offscreen layer every frame.
     return Stack(
       fit: StackFit.passthrough,
       children: [
         child,
         Positioned.fill(
           child: IgnorePointer(
-            child: FadeTransition(
-              opacity: animation.drive(Tween<double>(begin: 0, end: 0.25)),
-              child: const ColoredBox(color: Color(0xFF000000)),
+            child: AnimatedBuilder(
+              animation: animation,
+              builder: (context, _) => ColoredBox(
+                color: Color.fromRGBO(0, 0, 0, 0.25 * animation.value),
+              ),
             ),
           ),
         ),
@@ -208,7 +211,10 @@ double _cover(Size size, Offset center) =>
     ].map((c) => (c - center).distance).reduce(math.max) *
     1.08;
 
-const int _blobSamples = 72;
+/// Enough points that straight segments are indistinguishable from a curve
+/// at full-screen size (under half a pixel of deviation), and far cheaper
+/// for the GPU to tessellate every frame than curve segments.
+const int _blobSamples = 96;
 
 Path _blobPath(
   Size size,
@@ -238,22 +244,11 @@ Path _blobPath(
     final Offset onBlob = center + direction * radius * (1 + amplitude * wave);
     return Offset.lerp(onButton, onBlob, morph)!;
   });
-  return _smoothClosed(points);
+  return _polygon(points);
 }
 
-/// A smooth closed curve through [points]: quadratic segments between
-/// midpoints, with each point as the control.
-Path _smoothClosed(List<Offset> points) {
-  final int n = points.length;
-  Offset mid(int i) => (points[i % n] + points[(i + 1) % n]) / 2;
-  final Path path = Path()..moveTo(mid(0).dx, mid(0).dy);
-  for (int i = 1; i <= n; i++) {
-    final Offset control = points[i % n];
-    final Offset end = mid(i);
-    path.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
-  }
-  return path..close();
-}
+/// A closed polygon through [points].
+Path _polygon(List<Offset> points) => Path()..addPolygon(points, true);
 
 /// Distance from the centre of [rect] to its rounded-rect outline at
 /// [theta], approximated with a superellipse.
@@ -446,31 +441,37 @@ class _RevealClipState extends State<_RevealClip> {
     // the transition finishes; clipping just switches off.
     final bool settled = t >= 1;
 
+    // How far the shape has emerged from its origin. While a collapsed shape
+    // sits over the real button (whose label it can't draw), it must fade.
+    final double emerge = (widget.contentFadeIn ?? const Interval(0, 0.06))
+        .transform(t);
+
     Widget content = widget.child;
     final Color? color = widget.color;
     if (color != null) {
-      // The shape is the origin's colour at first, and the page fades in
-      // through it.
-      final double colorOpacity = 1 - widget.colorFade.transform(t);
+      // The shape is the origin's colour, and the page shows through it as
+      // the colour fades. Until the colour is solid, the page stays hidden;
+      // the colour fades in instead. Translucent colour is cheap, whereas a
+      // translucent full-page Opacity costs an offscreen layer every frame.
+      final double colorOpacity = emerge < 1
+          ? emerge
+          : 1 - widget.colorFade.transform(t);
       content = Stack(
         fit: StackFit.passthrough,
         children: [
-          content,
-          if (colorOpacity > 0)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(color: color.withValues(alpha: colorOpacity)),
+          Opacity(opacity: emerge < 1 ? 0 : 1, child: content),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: color.withValues(alpha: colorOpacity.clamp(0.0, 1.0)),
               ),
             ),
+          ),
         ],
       );
+    } else {
+      content = Opacity(opacity: emerge, child: content);
     }
-    // Fade in over the first few percent at least, so a collapsed shape
-    // never covers the real button (whose label it can't draw).
-    content = Opacity(
-      opacity: (widget.contentFadeIn ?? const Interval(0, 0.06)).transform(t),
-      child: content,
-    );
 
     return ClipPath(
       clipBehavior: settled ? Clip.none : Clip.antiAlias,
