@@ -18,11 +18,96 @@ class NavController implements Nav {
   NavController({
     required List<NavModule> modules,
     required NavRoute<Object?> initial,
-  }) {
+    List<NavGuard> guards = const [],
+    Listenable? refreshGuards,
+  }) : _guards = guards,
+       _refresh = refreshGuards {
     for (final NavModule module in modules) {
-      _registry._registerModule(module);
+      _registry._addModule(module);
     }
     root = NavStack._(this, label: 'root').._add(initial);
+    _refresh?.addListener(_recheckGuards);
+  }
+
+  final List<NavGuard> _guards;
+  final Listenable? _refresh;
+
+  /// Pending admissions (waiting on setup or guards), by stack and route.
+  final Map<Object, Future<Object?>> _admitting = {};
+
+  final Set<NavModule> _entered = {};
+  final Map<NavModule, Future<void>> _entering = {};
+  final Map<NavModule, int> _shown = {};
+
+  void _screenShown(_Entry<Object?> entry) {
+    final NavModule? module = entry.registration.owner;
+    if (module == null) return;
+    _shown[module] = (_shown[module] ?? 0) + 1;
+  }
+
+  void _screenGone(_Entry<Object?> entry) {
+    final NavModule? module = entry.registration.owner;
+    if (module == null) return;
+    final int count = (_shown[module] ?? 1) - 1;
+    if (count > 0) {
+      _shown[module] = count;
+      return;
+    }
+    _shown.remove(module);
+    if (_entered.remove(module)) module.onExit();
+  }
+
+  /// Runs the guards again for every route open, bottom of each stack
+  /// excepted. A route that is no longer allowed closes, with everything
+  /// above it on its stack (their pushes complete with null), and a
+  /// redirect opens on that stack.
+  void _recheckGuards() {
+    void recheck(NavStack stack) {
+      for (int i = 1; i < stack._entries.length; i++) {
+        final _Entry<Object?> entry = stack._entries[i];
+        final FutureOr<GuardResult> decision = _check(
+          entry.registration,
+          GuardRequest._(entry.route, _StackNav(stack, entry), false, true),
+        );
+        void apply(GuardResult result) {
+          if (result.allowed || stack._disposed) return;
+          final int index = stack._entries.indexOf(entry);
+          if (index < 1) return;
+          _reportGuard(
+            entry.route,
+            entry.registration,
+            stack,
+            result,
+            false,
+            true,
+          );
+          final List<_Entry<Object?>> removed = stack._entries.sublist(index);
+          stack._entries.removeRange(index, stack._entries.length);
+          for (final _Entry<Object?> e in removed) {
+            e.dispose();
+          }
+          stack._changed();
+          final NavRoute<Object?>? target = result.redirectTo;
+          if (target != null) {
+            unawaited(_open<Object?>(stack, target, const _PushOptions()));
+          }
+        }
+
+        if (decision is GuardResult) {
+          apply(decision);
+          if (!decision.allowed) break;
+        } else {
+          decision.then(apply).ignore();
+        }
+      }
+      for (final _Entry<Object?> entry in [...stack._entries]) {
+        for (final NavStack child in [...entry.children.values]) {
+          if (!child._disposed) recheck(child);
+        }
+      }
+    }
+
+    if (!_disposed) recheck(root);
   }
 
   final NavRegistry _registry = NavRegistry._();
@@ -119,6 +204,7 @@ class NavController implements Nav {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _refresh?.removeListener(_recheckGuards);
     root.dispose();
     _delegate.dispose();
   }

@@ -57,9 +57,14 @@ Future<NavController> pumpNav(
   WidgetTester tester, {
   List<NavModule> modules = const [TestModule()],
   NavRoute<Object?> initial = const HomeRoute(),
+  List<NavGuard> guards = const [],
 }) async {
   builds.clear();
-  final NavController nav = NavController(modules: modules, initial: initial);
+  final NavController nav = NavController(
+    modules: modules,
+    initial: initial,
+    guards: guards,
+  );
   addTearDown(nav.dispose);
   await tester.pumpWidget(MaterialApp.router(routerConfig: nav.routerConfig));
   return nav;

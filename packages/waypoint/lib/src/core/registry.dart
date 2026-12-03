@@ -35,6 +35,25 @@ abstract class NavModule {
 
   /// Registers every route this module builds.
   void register(NavRegistry routes);
+
+  /// The route types other modules open, for a lazy module. Non-empty
+  /// makes the module lazy: [register] waits until one of these is first
+  /// pushed (or a link needs it), so startup doesn't grow with the number
+  /// of modules. Routes only this module opens (a flow's steps) needn't be
+  /// listed.
+  Set<Type> get routeTypes => const {};
+
+  /// Guards for every route of this module. See [NavGuard].
+  List<NavGuard> get guards => const [];
+
+  /// Runs before the first of this module's routes opens, and again after
+  /// [onExit]: set up what its screens need (a DI scope, a database). May
+  /// be async: the route opens when it completes.
+  FutureOr<void> onEnter() {}
+
+  /// Runs when the last of this module's screens has gone (after its exit
+  /// animation): tear down what [onEnter] set up.
+  void onExit() {}
 }
 
 /// Where modules register their routes. Pushing looks routes up here by
@@ -43,7 +62,10 @@ class NavRegistry {
   NavRegistry._();
 
   final Map<Type, _Registration> _byType = {};
-  String? _registering;
+  NavModule? _registering;
+
+  /// Lazy modules not registered yet, by the route types they declare.
+  final Map<Type, NavModule> _pending = {};
 
   /// Registers how to show routes of type [T].
   ///
@@ -61,6 +83,7 @@ class NavRegistry {
     RoutePresentation presentation = const PagePresentation(),
     NavPresentationBuilder<T>? presentationFor,
     NavLevel? level,
+    List<NavGuard> guards = const [],
     String? name,
   }) {
     assert(
@@ -75,12 +98,13 @@ class NavRegistry {
     if (existing != null) {
       throw StateError(
         '$T is registered twice: by ${existing.module} and by '
-        '${_registering ?? 'the app'}. Each route type belongs to one '
+        '${_registering?.name ?? 'the app'}. Each route type belongs to one '
         'module.',
       );
     }
     _byType[T] = _Registration(
-      module: _registering ?? 'the app',
+      owner: _registering,
+      guards: guards,
       name: name ?? '$T',
       level: level,
       build: (context, route) => builder(context, route as T),
@@ -123,8 +147,14 @@ class NavRegistry {
     name: name,
   );
 
-  /// Whether routes of [type] are registered.
-  bool isRegistered(Type type) => _byType.containsKey(type);
+  /// Whether routes of [type] are registered, or declared by a lazy module
+  /// that will register them on first use.
+  bool isRegistered(Type type) =>
+      _byType.containsKey(type) || _pending.containsKey(type);
+
+  /// How many modules have run [NavModule.register] so far.
+  int get registeredModules => _registeredModules;
+  int _registeredModules = 0;
 
   /// Every registered route type.
   Iterable<Type> get types => _byType.keys;
@@ -132,6 +162,11 @@ class NavRegistry {
   _Registration _lookup(NavRoute<Object?> route) {
     final _Registration? found = _byType[route.runtimeType];
     if (found != null) return found;
+    final NavModule? lazy = _pending[route.runtimeType];
+    if (lazy != null) {
+      _registerModule(lazy);
+      return _lookup(route);
+    }
     throw StateError(
       'No screen is registered for ${route.runtimeType}. The module that '
       'owns it must call routes.add<${route.runtimeType}>(...) in its '
@@ -140,19 +175,51 @@ class NavRegistry {
     );
   }
 
+  void _addModule(NavModule module) {
+    final Set<Type> declared = module.routeTypes;
+    if (declared.isEmpty) {
+      _registerModule(module);
+      return;
+    }
+    for (final Type type in declared) {
+      final NavModule? other = _pending[type];
+      if (other != null || _byType.containsKey(type)) {
+        throw StateError(
+          '$type is declared twice: by ${other?.name ?? 'an eager module'} '
+          'and by ${module.name}. Each route type belongs to one module.',
+        );
+      }
+      _pending[type] = module;
+    }
+  }
+
   void _registerModule(NavModule module) {
-    _registering = module.name;
+    _pending.removeWhere((_, pending) => identical(pending, module));
+    _registering = module;
+    _registeredModules++;
     try {
       module.register(this);
     } finally {
       _registering = null;
     }
+    final List<Type> missing = [
+      for (final Type type in module.routeTypes)
+        if (!_byType.containsKey(type)) type,
+    ];
+    if (missing.isNotEmpty) {
+      throw StateError(
+        '${module.name} declares ${missing.join(', ')} in routeTypes but '
+        "doesn't register ${missing.length == 1 ? 'it' : 'them'}.",
+      );
+    }
   }
+
 }
 
 class _Registration {
   _Registration({
-    required this.module,
+    required this.owner,
+    required this.guards,
     required this.name,
     required this.level,
     required this.build,
@@ -160,8 +227,11 @@ class _Registration {
     required this.presentationFor,
   });
 
-  final String module;
+  final NavModule? owner;
+  final List<NavGuard> guards;
   final String name;
+
+  String get module => owner?.name ?? 'the app';
   final NavLevel? level;
   final Widget Function(BuildContext context, NavRoute<Object?> route) build;
   final RouteTransition Function(

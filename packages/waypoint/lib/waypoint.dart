@@ -14,11 +14,15 @@ export 'package:waypoint_transitions/waypoint_transitions.dart';
 
 export 'src/core.dart'
     show
+        GuardDecided,
+        GuardRequest,
+        GuardResult,
         Nav,
         NavContext,
         NavController,
         NavFlow,
         NavFlowState,
+        NavGuard,
         NavLevel,
         NavModule,
         NavPresentationBuilder,

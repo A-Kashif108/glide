@@ -1,6 +1,8 @@
 // Pushes are deliberately not awaited: tests pump frames while they run.
 // ignore_for_file: unawaited_futures
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,10 +103,14 @@ class HostsModule extends NavModule {
   }
 }
 
-Future<NavController> pumpShell(WidgetTester tester) => pumpNav(
+Future<NavController> pumpShell(
+  WidgetTester tester, {
+  List<NavGuard> guards = const [],
+}) => pumpNav(
   tester,
   modules: const [TestModule(), HostsModule()],
   initial: const ShellRoute(),
+  guards: guards,
 );
 
 Future<void> goTab(WidgetTester tester, String label) async {
@@ -403,6 +409,30 @@ void main() {
       NavFlow.of(tester.element(find.text('email step'))).complete('done');
       await tester.pumpAndSettle();
       expect(step, [null]);
+    });
+
+    testWidgets('a push waiting on a guard in a flow that closes gets null', (
+      tester,
+    ) async {
+      final Completer<GuardResult> gate = Completer();
+      await pumpShell(
+        tester,
+        guards: [
+          (request) => request.route is EmailStep
+              ? gate.future
+              : const GuardResult.allow(),
+        ],
+      );
+      navOf(tester, 'feed 0').push(const SignUpFlow());
+      await tester.pumpAndSettle();
+      final step = watch(navOf(tester, 'name step').push(const EmailStep()));
+      NavFlow.of(tester.element(find.text('name step'))).complete('done');
+      await tester.pumpAndSettle();
+      gate.complete(const GuardResult.allow());
+      await tester.pumpAndSettle();
+      expect(step, [null]);
+      expect(find.text('email step'), findsNothing);
+      expect(find.text('feed 0'), findsOneWidget);
     });
 
     testWidgets('a result of the wrong type is refused', (tester) async {

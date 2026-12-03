@@ -97,11 +97,11 @@ class _StackNav implements Nav {
     Rect? origin,
     RouteTransition? transition,
     NavLevel? level,
-  }) => _target(
+  }) => stack.controller._open(
+    _target(route, origin, level),
     route,
-    origin,
-    level,
-  )._push(route, _PushOptions(origin: origin, transition: transition));
+    _PushOptions(origin: origin, transition: transition),
+  );
 
   @override
   void pop([Object? result]) => stack._pop(result);
@@ -118,9 +118,11 @@ class _StackNav implements Nav {
     NavRoute<R> route, {
     Rect? origin,
     RouteTransition? transition,
-  }) => stack._replace(
+  }) => stack.controller._open(
+    stack,
     route,
     _PushOptions(origin: origin, transition: transition),
+    replace: true,
   );
 
   @override

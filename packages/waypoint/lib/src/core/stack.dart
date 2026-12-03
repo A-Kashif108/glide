@@ -35,6 +35,9 @@ class NavStack extends ChangeNotifier {
   final List<_Entry<Object?>> _entries = [];
   bool _disposed = false;
 
+  /// Whether the stack is gone (its tab or flow closed).
+  bool get isDisposed => _disposed;
+
   /// The stack this one is nested in.
   NavStack? get parent => _host?.stack;
 
@@ -48,25 +51,24 @@ class NavStack extends ChangeNotifier {
   /// Whether a pop would close a route of this stack.
   bool get canPop => _entries.length > 1;
 
-  Future<R?> _push<R>(NavRoute<R> route, _PushOptions options) {
-    final _Entry<R> entry = route._createEntry(
-      this,
-      controller._registry._lookup(route),
-      options,
-    );
+  Future<R?> _push<R>(
+    NavRoute<R> route,
+    _Registration registration,
+    _PushOptions options,
+  ) {
+    final _Entry<R> entry = route._createEntry(this, registration, options);
     _entries.add(entry);
     _changed();
     return entry.result;
   }
 
+  /// Adds a route that is shown from the start (the initial route, a tab's
+  /// root). Its module's setup starts but can't be waited for, and guards
+  /// don't apply: there is nothing to show instead.
   void _add<R>(NavRoute<R> route) {
-    _entries.add(
-      route._createEntry(
-        this,
-        controller._registry._lookup(route),
-        const _PushOptions(),
-      ),
-    );
+    final _Registration registration = controller._registry._lookup(route);
+    controller._enter(registration.owner);
+    _entries.add(route._createEntry(this, registration, const _PushOptions()));
   }
 
   /// Pops the top route with [result], animated like a back press. With
@@ -102,13 +104,13 @@ class NavStack extends ChangeNotifier {
     _remove(entry);
   }
 
-  Future<R?> _replace<R>(NavRoute<R> route, _PushOptions options) {
+  Future<R?> _replace<R>(
+    NavRoute<R> route,
+    _Registration registration,
+    _PushOptions options,
+  ) {
     final _Entry<Object?>? old = _top;
-    final _Entry<R> entry = route._createEntry(
-      this,
-      controller._registry._lookup(route),
-      options,
-    );
+    final _Entry<R> entry = route._createEntry(this, registration, options);
     if (old != null) {
       _entries.removeLast();
       old.dispose();
@@ -254,6 +256,19 @@ class _EntryScopeState extends State<_EntryScope> {
       },
     ),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.entry.stack.controller._screenShown(widget.entry);
+  }
+
+  @override
+  void dispose() {
+    // After the exit animation: the screen is really gone now.
+    widget.entry.stack.controller._screenGone(widget.entry);
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
