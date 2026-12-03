@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
+import 'presentation.dart';
 import 'reveal.dart';
 import 'route_transition.dart';
 
@@ -118,11 +119,11 @@ abstract final class RouteTransitions {
   /// Material fade-through: the old page fades out, then the new one fades
   /// and scales in. For switching between unrelated pages.
   ///
-  /// [fillColor] shows between the two fades; pass your theme's surface
+  /// [fillColor] shows between the two fades; by default the app's page
+  /// colour from `PresentationTheme` (else white or near-black by the
+  /// phone's brightness). Pass your theme's surface
   /// colour.
-  static RouteTransition fadeThrough({
-    Color fillColor = const Color(0xFFFFFFFF),
-  }) => RouteTransition(
+  static RouteTransition fadeThrough({Color? fillColor}) => RouteTransition(
     label: 'fadeThrough',
     reaction: const ReactionField.settle(),
     enter: (context, animation, child) {
@@ -138,7 +139,7 @@ abstract final class RouteTransitions {
       );
     },
     exit: (context, animation, child) => ColoredBox(
-      color: fillColor,
+      color: fillColor ?? PresentationTheme.pageFillOf(context),
       child: FadeTransition(
         opacity: animation.drive(
           Tween<double>(
@@ -155,12 +156,11 @@ abstract final class RouteTransitions {
   /// fades out and the new one fades in. For pages with a spatial or
   /// navigational relationship.
   ///
-  /// [fillColor] shows between the two fades; pass your theme's surface
+  /// [fillColor] shows between the two fades; by default the app's page
+  /// colour from `PresentationTheme` (else white or near-black by the
+  /// phone's brightness). Pass your theme's surface
   /// colour.
-  static RouteTransition sharedAxis(
-    SharedAxis axis, {
-    Color fillColor = const Color(0xFFFFFFFF),
-  }) {
+  static RouteTransition sharedAxis(SharedAxis axis, {Color? fillColor}) {
     const double travel = 30;
     const Interval fadeIn = Interval(0.3, 1);
     const Interval fadeOut = Interval(0, 0.3);
@@ -207,7 +207,7 @@ abstract final class RouteTransitions {
           _ => _Translate(animation, Offset.zero, -shift(context), result),
         };
         return ColoredBox(
-          color: fillColor,
+          color: fillColor ?? PresentationTheme.pageFillOf(context),
           child: FadeTransition(
             opacity: animation.drive(
               Tween<double>(begin: 1, end: 0).chain(CurveTween(curve: fadeOut)),
@@ -338,8 +338,49 @@ abstract final class RouteTransitions {
   /// elsewhere.
   static RouteTransition adaptive() => switch (defaultTargetPlatform) {
     TargetPlatform.iOS || TargetPlatform.macOS => parallax(),
-    _ => zoom(),
+    _ => fadeForwards(),
   };
+
+  /// Material's forward and backward pattern on Android, for moving one
+  /// level down a hierarchy (a list to a detail): the pages slide a short
+  /// way while the old one fades out and then the new one fades in, so the
+  /// screens don't have to slide the full width. A shared axis along x.
+  static RouteTransition fadeForwards({Color? fillColor}) => sharedAxis(
+    SharedAxis.horizontal,
+    fillColor: fillColor,
+  ).copyWith(label: 'fadeForwards');
+
+  /// Material's lateral pattern, for peers at the same level (tabs,
+  /// carousels, a photo album): both pages slide the full width together,
+  /// in unison, with no fade or parallax, hinting that a swipe moves
+  /// between them. [from] is the side the new page comes from. Not for
+  /// moving down a hierarchy (use [adaptive]): sliding the full width is
+  /// too much motion for something so frequent.
+  static RouteTransition lateral({TransitionEdge from = TransitionEdge.end}) =>
+      RouteTransition(
+        label: 'lateral',
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOutCubic,
+        reaction: ReactionField.fromEdge(from),
+        enter: (context, animation, child) => SlideTransition(
+          position: animation.drive(
+            Tween<Offset>(
+              begin: from.toOffset(Directionality.of(context)),
+              end: Offset.zero,
+            ),
+          ),
+          child: child,
+        ),
+        exit: (context, animation, child) => SlideTransition(
+          position: animation.drive(
+            Tween<Offset>(
+              begin: Offset.zero,
+              end: from.opposite.toOffset(Directionality.of(context)),
+            ),
+          ),
+          child: child,
+        ),
+      );
 
   /// No animation: the page appears and disappears instantly.
   static RouteTransition none() =>

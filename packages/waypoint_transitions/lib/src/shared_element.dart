@@ -356,24 +356,27 @@ class _Flight {
           target.widget.color,
           t,
         );
+        final (double fadeOut, double fadeIn) = _fades(t, color != null);
         Widget flying = Stack(
           fit: StackFit.expand,
           children: [
             if (color != null) ColoredBox(color: color),
-            Opacity(
-              opacity: 1 - t,
-              child: FittedBox(
-                fit: BoxFit.fill,
-                child: _copy(source, _sourceSize),
+            if (fadeOut > 0)
+              Opacity(
+                opacity: fadeOut,
+                child: FittedBox(
+                  fit: BoxFit.fill,
+                  child: _copy(source, _sourceSize),
+                ),
               ),
-            ),
-            Opacity(
-              opacity: t,
-              child: FittedBox(
-                fit: BoxFit.fill,
-                child: _copy(target, _targetSize),
+            if (fadeIn > 0)
+              Opacity(
+                opacity: fadeIn,
+                child: FittedBox(
+                  fit: BoxFit.fill,
+                  child: _copy(target, _targetSize),
+                ),
               ),
-            ),
           ],
         );
         if (radius > 0) {
@@ -388,6 +391,19 @@ class _Flight {
         );
       },
     );
+  }
+
+  /// How opaque the two ends' contents are at [t]. Material's clean fades:
+  /// with a container (a colour) to carry the shape, the old content fades
+  /// out completely before the new fades in (fade through); without one, a
+  /// quick cross-fade early on, in the fastest part of the motion, so
+  /// half-transparent overlaps barely show.
+  static (double, double) _fades(double t, bool container) {
+    double between(double begin, double end) =>
+        ((t - begin) / (end - begin)).clamp(0.0, 1.0);
+    if (container) return (1 - between(0, 0.3), between(0.3, 0.8));
+    final double crossed = between(0.15, 0.4);
+    return (1 - crossed, crossed);
   }
 
   static double _lerp(double? a, double? b, double t) =>

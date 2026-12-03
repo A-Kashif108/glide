@@ -2,6 +2,7 @@
 // ignore_for_file: unawaited_futures
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint_transitions/waypoint_transitions.dart';
 
@@ -424,7 +425,8 @@ void main() {
       expect(route.isActive, isTrue);
     });
 
-    testWidgets('grows in from 90%', (tester) async {
+    testWidgets('Android: expands vertically from its centre, never '
+        'scaled', (tester) async {
       final nav = await pumpApp(tester);
       await present<void>(
         tester,
@@ -434,10 +436,40 @@ void main() {
         settle: false,
       );
       await tester.pump(const Duration(milliseconds: 1));
-      expect(surfaceOf(tester, 'dialog').width, closeTo(560 * 0.9, 3));
+      // Full width from the start: the container opens, it doesn't grow.
+      expect(surfaceOf(tester, 'dialog').width, 560);
+      final RenderClipRect clip = tester.renderObject(
+        find
+            .ancestor(of: find.text('dialog'), matching: find.byType(ClipRect))
+            .first,
+      );
+      final Rect open = clip.clipper!.getClip(clip.size);
+      expect(open.height, lessThan(clip.size.height));
+      expect(open.center.dy, closeTo(clip.size.height / 2, 0.01));
       await tester.pumpAndSettle();
       expect(surfaceOf(tester, 'dialog').width, 560);
-    });
+    }, variant: android);
+
+    testWidgets('iOS: scales in uniformly, then only fades out', (
+      tester,
+    ) async {
+      final nav = await pumpApp(tester);
+      final route = await present<void>(
+        tester,
+        nav,
+        const DialogPresentation(),
+        child: body('dialog', height: 120),
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(surfaceOf(tester, 'dialog').width, greaterThan(560));
+      await tester.pumpAndSettle();
+      route.navigator!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(surfaceOf(tester, 'dialog').width, 560); // no scale on exit
+      await tester.pumpAndSettle();
+    }, variant: ios);
   });
 
   group('side panel', () {

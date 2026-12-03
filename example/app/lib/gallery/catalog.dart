@@ -19,6 +19,20 @@ class CatalogEntry {
 /// Every transition the gallery can show.
 final List<CatalogEntry> catalog = [
   CatalogEntry(
+    'fadeForwards',
+    'Forward and backward (M3, Android)',
+    'Down a level: a short slide; the old page fades out, then the new one '
+        'fades in. The Android default.',
+    (_) => RouteTransitions.fadeForwards(),
+  ),
+  CatalogEntry(
+    'lateral',
+    'Lateral (M3)',
+    'Between peers (tabs, carousels): both pages slide the full width '
+        'together, no fade.',
+    (_) => RouteTransitions.lateral(),
+  ),
+  CatalogEntry(
     'fade',
     'Fade',
     'New page fades in over the old one.',

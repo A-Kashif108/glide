@@ -68,6 +68,7 @@ class _ExampleAppState extends State<ExampleApp> {
         final ColorScheme colors = Theme.of(context).colorScheme;
         return PresentationTheme(
           surfaceColor: colors.surfaceContainerLow,
+          pageColor: colors.surface,
           handleColor: colors.onSurfaceVariant.withValues(alpha: 0.4),
           child: child!,
         );

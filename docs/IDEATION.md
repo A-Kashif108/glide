@@ -230,6 +230,28 @@ Shader effects go in a separate add-on package. Shader assets declared in a pack
 
 **Gestures (from M1):** edge swipe and full-screen swipe in any direction, drag-to-dismiss, predictive back, all with scroll-conflict handling. Pinch-to-close comes later.
 
+### Material 3 alignment (2026-12-03)
+
+From m3.material.io, *Transition patterns* and *Applying transitions*. The defaults follow it; each rule has a test.
+
+| M3 pattern | Use for | Here |
+|---|---|---|
+| Container transform | Hero moments, shallow hierarchies (a card into its detail) | `SharedElement` with a container colour; `morph`, `blob`. Not for deep, utility hierarchies. |
+| Forward and backward | One level down (list to detail). Android: short slide with fades; iOS: parallax | `adaptive()` → `fadeForwards()` on Android, `parallax()` on iOS |
+| Lateral | Peers (tabs, carousels, albums): slide the full width together, no fade, no parallax | `lateral()`. Not for hierarchy, not for top-level destinations. |
+| Top level | Navigation bar, rail, drawer: quick fade out, then fade in, no connection | `NavTabs` default: `fadeThrough()` |
+| Enter and exit | Dialogs, menus, sheets, panels. Android: expand along one axis (no scale: it implies elevation); iOS: uniform scale in, fade out. Enter away from the nearest screen edge (menu at the top expands down; sheets from the bottom; a nav drawer from the start) | `DialogPresentation` (Android: opens vertically from its centre; iOS: scales in, fades out), `PopoverPresentation` (expands away from its edge), `SheetPresentation` (slides from the bottom, never fades) |
+
+Rules applied:
+- **Clean fades.** Fade the old content out before fading the new in; keep any cross-fade short and in the fastest part of the motion. Shared-element flights fade through when a container colour carries the shape, and otherwise cross-fade only over progress 0.15 to 0.4. Fades on dialogs and menus run over the first 35 %. Sheets don't fade.
+- **Unified direction.** Elements move as a group along one axis, rather than many moving independently. Reactions to a container transform (`ReactionField.radial`) now recede in place, in a wave from the tapped element, instead of each flying off its own way (`spread: true` keeps the old look).
+- **No jump cuts** by default (`none()` exists for efficiency).
+- **Simple style.** Springs are critically damped: no bounce on common transitions.
+- **Reduced motion.** Subtle fades instead of slides and scales; no parallax or shape morphing (reactions, flights and reveals are off; presentations fade).
+- **Coherent spatial model.** Sheets from the bottom, panels from their edge, menus away from their edge.
+
+Not adopted yet: M3 notes that transitions will move to its "motion physics system" (springs); ours already allow springs per transition. Skeleton loaders are content, not navigation, and stay out of scope.
+
 ### Transition precedence
 
 From highest to lowest:

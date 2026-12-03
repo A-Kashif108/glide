@@ -181,16 +181,20 @@ void main() {
   testWidgets('multi-module: home (inside a tab navigator) reacts while '
       'profile (another feature) opens on the root navigator', (tester) async {
     await pumpApp(tester);
-    final Offset activityRest = tester.getCenter(find.text('Activity 1'));
-    final Offset tabBarRest = tester.getCenter(find.byType(NavigationBar));
+    final Rect activityRest = tester.getRect(find.text('Activity 1'));
+    final Rect tabBarRest = tester.getRect(find.byType(NavigationBar));
 
     await tester.tap(find.text('Open profile'));
     await tester.pump(); // offstage measuring frame
     await tester.pump(const Duration(milliseconds: 250));
 
     // Home's elements and the tab bar are pushed by the covering blob...
-    expect(tester.getCenter(find.text('Activity 1')), isNot(activityRest));
-    expect(tester.getCenter(find.byType(NavigationBar)), isNot(tabBarRest));
+    // (They recede in place, as one group: smaller, not moved.)
+    expect(tester.getRect(find.text('Activity 1')), isNot(activityRest));
+    expect(
+      tester.getRect(find.byType(NavigationBar)).width,
+      lessThan(tabBarRest.width),
+    );
 
     await tester.pumpAndSettle();
     expect(find.text('Profile feature'), findsOneWidget);
@@ -198,8 +202,8 @@ void main() {
     // ...and settle exactly back when it closes.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(tester.getCenter(find.text('Activity 1')), activityRest);
-    expect(tester.getCenter(find.byType(NavigationBar)), tabBarRest);
+    expect(tester.getRect(find.text('Activity 1')), activityRest);
+    expect(tester.getRect(find.byType(NavigationBar)), tabBarRest);
   });
 
   Future<void> openProfile(WidgetTester tester) async {

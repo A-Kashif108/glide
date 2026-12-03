@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
@@ -114,8 +115,22 @@ class PresentationTheme extends InheritedWidget {
     required super.child,
     this.surfaceColor,
     this.handleColor,
+    this.pageColor,
     super.key,
   });
+
+  /// The colour behind pages while they fade through (fade through, shared
+  /// axis): the app's page background. Without it, white or near-black
+  /// following the phone's brightness.
+  final Color? pageColor;
+
+  /// The fill for fades between pages, below [context].
+  static Color pageFillOf(BuildContext context) =>
+      maybeOf(context)?.pageColor ??
+      switch (MediaQuery.maybePlatformBrightnessOf(context)) {
+        Brightness.dark => const Color(0xFF141218),
+        _ => const Color(0xFFFFFFFF),
+      };
 
   /// The background of presented surfaces.
   final Color? surfaceColor;
@@ -130,6 +145,7 @@ class PresentationTheme extends InheritedWidget {
   @override
   bool updateShouldNotify(PresentationTheme oldWidget) =>
       surfaceColor != oldWidget.surfaceColor ||
+      pageColor != oldWidget.pageColor ||
       handleColor != oldWidget.handleColor;
 }
 
@@ -379,13 +395,20 @@ class DialogPresentation extends RoutePresentation {
     reverseDuration: const Duration(milliseconds: 180),
     curve: Curves.easeOutCubic,
     reverseCurve: Curves.easeInCubic,
-    enter: (context, animation, child) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: animation.drive(Tween<double>(begin: 0.9, end: 1)),
-        child: child,
-      ),
-    ),
+    // Material's enter and exit: on Android the dialog expands vertically
+    // from its centre with a quick fade (no scaling: it implies an
+    // elevation change); on iOS it scales in uniformly and fades out.
+    enter: (context, animation, child) => _isApple
+        ? _appleEnter(animation, Alignment.center, 1.08, child)
+        : _AxisReveal(
+            animation: animation,
+            from: 0.6,
+            alignment: Alignment.center,
+            child: FadeTransition(
+              opacity: animation.drive(_quickFade),
+              child: child,
+            ),
+          ),
   );
 
   @override
@@ -587,11 +610,17 @@ class PopoverPresentation extends RoutePresentation {
         _fromLeft(screen) ? -1 : 1,
         _below(screen) ? -1 : 1,
       );
-      return FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          alignment: corner,
-          scale: animation.drive(Tween<double>(begin: 0.8, end: 1)),
+      // Material's enter and exit: it expands away from the screen edge it
+      // is near (a menu at the top expands downwards). On Android along
+      // that axis only, with a quick fade; on iOS uniformly from the
+      // anchor's corner, fading out to exit.
+      if (_isApple) return _appleEnter(animation, corner, 0.8, child);
+      return _AxisReveal(
+        animation: animation,
+        from: 0.25,
+        alignment: Alignment(0, corner.y),
+        child: FadeTransition(
+          opacity: animation.drive(_quickFade),
           child: child,
         ),
       );
@@ -630,6 +659,81 @@ class PopoverPresentation extends RoutePresentation {
       child: surface,
     );
   }
+}
+
+bool get _isApple => switch (defaultTargetPlatform) {
+  TargetPlatform.iOS || TargetPlatform.macOS => true,
+  _ => false,
+};
+
+/// Material: a fade on a component should be short, hiding the cross-faded
+/// frames in the first part of the motion.
+final Animatable<double> _quickFade = CurveTween(
+  curve: const Interval(0, 0.35),
+);
+
+/// iOS: scale uniformly from [begin] around [alignment] while fading in;
+/// only fade on the way out.
+Widget _appleEnter(
+  Animation<double> animation,
+  Alignment alignment,
+  double begin,
+  Widget child,
+) => FadeTransition(
+  opacity: animation.drive(_quickFade),
+  child: AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) {
+      final bool leaving = animation.status == AnimationStatus.reverse;
+      final double scale = leaving
+          ? 1
+          : begin + (1 - begin) * animation.value.clamp(0.0, 1.0);
+      return Transform.scale(scale: scale, alignment: alignment, child: child);
+    },
+    child: child,
+  ),
+);
+
+/// Reveals [child] along the vertical axis, from [from] of its height to
+/// all of it, growing from [alignment] (top, centre or bottom). A clip,
+/// not a scale: the content keeps its size, the container opens.
+class _AxisReveal extends StatelessWidget {
+  const _AxisReveal({
+    required this.animation,
+    required this.from,
+    required this.alignment,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final double from;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ClipRect(clipper: _AxisClipper(animation, from, alignment), child: child);
+}
+
+class _AxisClipper extends CustomClipper<Rect> {
+  _AxisClipper(this.animation, this.from, this.alignment)
+    : super(reclip: animation);
+
+  final Animation<double> animation;
+  final double from;
+  final Alignment alignment;
+
+  @override
+  Rect getClip(Size size) {
+    final double t = animation.value.clamp(0.0, 1.0);
+    final double height = size.height * (from + (1 - from) * t);
+    final double top = (size.height - height) * (alignment.y + 1) / 2;
+    return Rect.fromLTWH(0, top, size.width, height);
+  }
+
+  @override
+  bool shouldReclip(_AxisClipper old) =>
+      old.from != from || old.alignment != alignment;
 }
 
 class _PopoverLayout extends SingleChildLayoutDelegate {

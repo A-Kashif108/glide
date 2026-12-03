@@ -247,10 +247,16 @@ class RouteTransition {
 /// in the wave).
 @immutable
 class ReactionField {
-  /// Elements are pushed away from the transition's origin (the tapped
-  /// widget), nearest first. The origin widget itself hides once the new
-  /// page's shape covers it. With no origin, away from the page centre.
-  const ReactionField.radial({this.hidesSource = true})
+  /// Elements recede in a wave from the transition's origin (the tapped
+  /// widget), nearest first, all in place, as one group: Material's
+  /// "unified direction" (no elements flying off in different directions).
+  /// The origin widget itself hides once the new page's shape covers it.
+  /// With no origin, the wave starts at the page centre.
+  ///
+  /// [spread] also pushes each element away from the origin, in its own
+  /// direction: more dramatic, but Material advises against many elements
+  /// moving independently.
+  const ReactionField.radial({this.hidesSource = true, this.spread = false})
     : _kind = _FieldKind.radial,
       edge = null,
       anchored = false;
@@ -263,14 +269,16 @@ class ReactionField {
     TransitionEdge this.edge, {
     this.anchored = false,
   }) : _kind = _FieldKind.edge,
-       hidesSource = false;
+       hidesSource = false,
+       spread = false;
 
   /// Elements settle back in place, all together, without being pushed.
   const ReactionField.settle()
     : _kind = _FieldKind.settle,
       edge = null,
       anchored = false,
-      hidesSource = false;
+      hidesSource = false,
+      spread = false;
 
   final _FieldKind _kind;
 
@@ -283,6 +291,10 @@ class ReactionField {
 
   /// Whether the element at the origin hides while it is covered.
   final bool hidesSource;
+
+  /// For [ReactionField.radial]: whether elements are pushed away from the
+  /// origin, each in its own direction, rather than receding in place.
+  final bool spread;
 
   /// For an element centred at [center] on a page of [page] size: the unit
   /// direction to push it, and its place in the wave (0 = first, 1 = last).
@@ -301,7 +313,7 @@ class ReactionField {
         final Offset away = center - from;
         final double distance = away.distance;
         return (
-          direction: distance == 0 ? Offset.zero : away / distance,
+          direction: !spread || distance == 0 ? Offset.zero : away / distance,
           order: (distance / reach).clamp(0.0, 1.0),
         );
       case _FieldKind.edge:

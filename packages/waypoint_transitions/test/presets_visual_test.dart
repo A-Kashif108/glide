@@ -145,12 +145,27 @@ void main() {
     expect(rectOf(tester, 'b').top - rest.bRest.top, closeTo(300, 1e-6));
   }, variant: android);
 
-  testWidgets('adaptive is zoom on Android', (tester) async {
-    final rest = await holdAtHalf(tester, RouteTransitions.adaptive());
+  testWidgets('adaptive on Android is Material\'s forward and backward: '
+      'the old page has faded out by half way, the new one is fading in', (
+    tester,
+  ) async {
+    expect(RouteTransitions.adaptive().label, 'fadeForwards');
+    await holdAtHalf(tester, RouteTransitions.adaptive());
+    expect(opacityOf(tester, 'home'), 0); // gone before...
+    expect(opacityOf(tester, 'b'), inExclusiveRange(0, 1)); // ...b fades in
+  }, variant: android);
+
+  testWidgets('lateral: both pages slide the full width together, no fade', (
+    tester,
+  ) async {
+    final rest = await holdAtHalf(tester, RouteTransitions.lateral());
+    expect(rectOf(tester, 'b').left - rest.bRest.left, closeTo(400, 1e-6));
     expect(
-      rectOf(tester, 'home').width / rest.homeRest.width,
-      closeTo(1.025, 1e-6),
+      rectOf(tester, 'home').left - rest.homeRest.left,
+      closeTo(-400, 1e-6),
     );
+    expect(opacityOf(tester, 'b'), 1);
+    expect(opacityOf(tester, 'home'), 1);
   }, variant: android);
 
   testWidgets('composed fade + scale applies both', (tester) async {

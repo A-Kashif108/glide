@@ -358,4 +358,37 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isA<FlutterError>());
   });
+
+  testWidgets('clean fades: with a container, the old content is gone '
+      'before the new appears', (tester) async {
+    final nav = await pumpApp(
+      tester,
+      home: page('home', smallRect, color: Colors.red),
+    );
+    await pushDetail(tester, nav);
+    await sendBackGesture(tester, 'startBackGesture');
+    double opacityIn(String label) {
+      final Finder copies = find.descendant(
+        of: flight(),
+        matching: find.text('$label element'),
+      );
+      if (copies.evaluate().isEmpty) return 0;
+      return tester
+          .widget<Opacity>(
+            find.ancestor(of: copies, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+    }
+
+    // Progress runs from the detail page (1) back to home (0).
+    for (final double back in [0.1, 0.5, 0.65, 0.9]) {
+      await sendBackGesture(tester, 'updateBackGestureProgress', back);
+      await tester.pump();
+      final double home = opacityIn('home');
+      final double detail = opacityIn('detail');
+      expect(home == 0 || detail == 0, isTrue, reason: 'at $back');
+    }
+    await sendBackGesture(tester, 'cancelBackGesture');
+    await tester.pumpAndSettle();
+  }, variant: android);
 }

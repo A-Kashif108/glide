@@ -44,6 +44,15 @@ double opacityOf(WidgetTester tester, String text) {
 Offset centerOf(WidgetTester tester, String text) =>
     tester.getCenter(find.text(text));
 
+/// How much the element around [text] is scaled now, from its painted
+/// width against its laid-out width.
+double scaleOf(WidgetTester tester, String text) {
+  final Finder box = find
+      .ancestor(of: find.text(text), matching: find.byType(ColoredBox))
+      .first;
+  return tester.getRect(box).width / tester.getSize(box).width;
+}
+
 final TargetPlatformVariant android = TargetPlatformVariant.only(
   TargetPlatform.android,
 );
@@ -53,11 +62,14 @@ Future<GlobalKey<NavigatorState>> holdCovered(
   WidgetTester tester,
   double progress, {
   Widget? incoming,
+  RouteTransition? transition,
 }) async {
   final nav = await pumpApp(tester, home: home());
   nav.currentState!.push(
     TransitionPageRoute<void>(
-      transition: RouteTransitions.blob(origin: sendRect, color: Colors.pink),
+      transition:
+          transition ??
+          RouteTransitions.blob(origin: sendRect, color: Colors.pink),
       builder: (_) => incoming ?? const Screen(label: 'detail'),
     ),
   );
@@ -75,24 +87,35 @@ void main() {
     expect(opacityOf(tester, 'far'), 1);
   });
 
-  testWidgets('siblings move away from the origin, nearest first', (
+  testWidgets('siblings recede in place as one group, nearest first', (
     tester,
   ) async {
     await holdCovered(tester, 0.3);
-    final Offset near = centerOf(tester, 'near');
-    final Offset far = centerOf(tester, 'far');
-    // Both pushed away from the send tile...
-    expect(
-      (near - sendRect.center).distance,
-      greaterThan((nearRect.center - sendRect.center).distance),
-    );
-    // ...and the nearer one has moved further at this point in the wave.
-    expect(
-      (near - nearRect.center).distance,
-      greaterThan((far - farRect.center).distance),
-    );
+    // Material's unified direction: nothing flies off on its own...
+    expect(centerOf(tester, 'near'), nearRect.center);
+    expect(centerOf(tester, 'far'), farRect.center);
+    // ...they shrink back, the nearer one further along the wave.
+    expect(scaleOf(tester, 'near'), lessThan(1));
+    expect(scaleOf(tester, 'near'), lessThan(scaleOf(tester, 'far')));
     // Recede keeps full opacity (the covering transition dims the page).
     expect(opacityOf(tester, 'near'), 1);
+  }, variant: android);
+
+  testWidgets('spread: siblings are pushed away from the origin', (
+    tester,
+  ) async {
+    await holdCovered(
+      tester,
+      0.3,
+      transition: RouteTransitions.blob(
+        origin: sendRect,
+        color: Colors.pink,
+      ).copyWith(reaction: const ReactionField.radial(spread: true)),
+    );
+    expect(
+      (centerOf(tester, 'near') - sendRect.center).distance,
+      greaterThan((nearRect.center - sendRect.center).distance),
+    );
   }, variant: android);
 
   testWidgets('the source element hides while covered', (tester) async {
@@ -112,7 +135,7 @@ void main() {
     await holdCovered(tester, 0.99); // at 1.0 the page is offstage
     expect(opacityOf(tester, 'far'), 1);
     final Offset moved = centerOf(tester, 'far') - farRect.center;
-    expect(moved.distance, closeTo(24, 1e-6));
+    expect(moved.distance, closeTo(0, 1e-6)); // receded in place
     final Size size = tester.getSize(
       find
           .ancestor(of: find.text('far'), matching: find.byType(ColoredBox))
@@ -338,7 +361,7 @@ void main() {
     await sendBackGesture(tester, 'startBackGesture');
     await sendBackGesture(tester, 'updateBackGestureProgress', 0.5);
     await tester.pump();
-    expect(centerOf(tester, 'far'), isNot(farRect.center));
+    expect(scaleOf(tester, 'far'), lessThan(1));
     expect(opacityOf(tester, 'send'), 0);
 
     await sendBackGesture(tester, 'commitBackGesture');

@@ -33,6 +33,10 @@ GoRoute(
 );
 ```
 
+### Following Material 3
+
+The defaults follow Material 3's transition patterns: `adaptive()` is M3's forward and backward pattern (`fadeForwards()` on Android, parallax on iOS), `lateral()` is for peers such as tabs and carousels, `fadeThrough()` is for top-level destinations, and shared elements are the container transform. Dialogs and menus open the way each platform does. Fades are clean (old content out before new in), and elements behind a container transform recede as one group. Details in `docs/IDEATION.md`.
+
 ### Presets
 
 `fade`, `slide`, `parallax` (iOS style), `scale`, `zoom` (Android style), `fadeThrough`, `sharedAxis` (horizontal / vertical / scaled), `modal`, `adaptive` (parallax on Apple platforms, zoom elsewhere), `none`.

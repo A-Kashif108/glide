@@ -35,11 +35,15 @@ void main() {
 
   testWidgets('a blob grows over the tabs, and the tabs react', (tester) async {
     await pump(tester);
-    final Offset bar = tester.getCenter(find.byType(NavigationBar));
+    final Rect bar = tester.getRect(find.byType(NavigationBar));
     await tester.tap(find.text('Grow from here (blob)'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(tester.getCenter(find.byType(NavigationBar)), isNot(bar));
+    // The tab bar recedes in place (smaller), with the rest of the page.
+    expect(
+      tester.getRect(find.byType(NavigationBar)).width,
+      lessThan(bar.width),
+    );
     await tester.pumpAndSettle();
     expect(location(), '/grow');
     expect(find.text('Grown'), findsWidgets);
