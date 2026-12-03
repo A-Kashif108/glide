@@ -177,12 +177,14 @@ void main() {
 }
 ```
 
+(From the example app's benchmark on an iPhone 16 Pro. `MaterialPageRoute` is go_router's page for the tab shell.)
+
 ```
-[nav] push   /profile (ProfileScreen, blob) on root, over /
-[nav]   enter done /profile in 655ms (curve)
-[nav]   frames enter /profile: 79 frames, 1 over 8.3ms; first build 21.4ms, worst build 21.4ms, worst raster 4.2ms
-[nav] push   /profile/edit (EditProfileSheet, sheet, sheet (stacked)) on root, over /profile
-[nav] pop    /profile/edit (EditProfileSheet, sheet, sheet (stacked), by barrier) on root, back to /profile
+[nav] push   /profile (ProfileScreen, blob) on root, over MaterialPageRoute
+[nav]   enter done /profile in 649ms (curve)
+[nav]   frames enter /profile: 77 frames, 1 over 8.3ms; first build 7.6ms, worst build 7.6ms, worst raster 8.4ms
+[nav] pop    bench-sheet (Material, sheet, sheet (stacked), by swipe) on root, back to MaterialPageRoute
+[nav]   exit done bench-sheet in 937ms (gesture)
 ```
 
 `NavigationMonitor.listen` gives the same events as objects (`RouteChanged`, `TransitionStarted`, `TransitionEnded`, `TransitionFrames`) for analytics or crash-report breadcrumbs, and `NavigationMonitor.history` keeps the latest ones. Events describe routes (name, widget type, presentation, transition, navigator) and never carry their arguments.
