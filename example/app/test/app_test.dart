@@ -446,4 +446,60 @@ void main() {
       expect(find.text('Presentations'), findsOneWidget, reason: item);
     }
   });
+
+  Finder flight() => find.byWidgetPredicate(
+    (w) => w is Positioned && w.child is IgnorePointer,
+  );
+
+  testWidgets('shared element: an activity card flies out of the home tab '
+      'into the page above, and back', (tester) async {
+    await pumpApp(tester);
+    final Rect card = tester.getRect(
+      find.ancestor(
+        of: find.text('Activity 1'),
+        matching: find.byType(SharedElement),
+      ),
+    );
+    await tester.tap(find.text('Activity 1'));
+    await tester.pump(); // unseen measuring frame
+    await tester.pump(); // first flight frame
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(flight(), findsOneWidget);
+    final Rect mid = tester.getRect(flight());
+    expect(mid, isNot(card));
+    await tester.pumpAndSettle();
+    expect(flight(), findsNothing);
+    expect(nav.root.routes.length, 2); // above the tabs
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(flight(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(flight(), findsNothing);
+    expect(
+      tester.getRect(
+        find.ancestor(
+          of: find.text('Activity 1'),
+          matching: find.byType(SharedElement),
+        ),
+      ),
+      card,
+    );
+  });
+
+  testWidgets('shared element: the app bar avatar flies into profile\'s', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(flight(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Profile feature'), findsOneWidget);
+    expect(flight(), findsNothing);
+  });
 }

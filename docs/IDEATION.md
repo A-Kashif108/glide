@@ -87,6 +87,15 @@ M1 is done when the example app shows all of these and tests cover them:
 
 ---
 
+## 2a. Milestone 4: motion, phase B and C (exit criteria, written 2026-12-03)
+
+M4 is done when the example app shows all of these and tests cover them:
+
+1. **Shared elements.** A `SharedElement(tag:)` on two pages flies between them on push and pop, following the route's progress, so swipe-back and predictive back drive it and it can fly halfway and back. It flies across navigators (a tab's page to a page above the tabs, a page to a sheet), morphs size, corner radius and colour, and is drawn in the overlay of the navigator the new page opens in (a flight inside a tab stays under the tab bar). Every ending leaves no flight behind and both ends visible, with exactly one copy on screen at the first and last frame: completed, gesture cancelled, pop mid-push, a push mid-flight, a link replacing the stack, a guard closing the route, the navigator disposed, reduced motion (no flight). Works with go_router too. Checked on both phones, with frame times with and without a flight. Tab-to-tab switches don't fly (yet).
+2. **Container transform into a surface** (gap G3): a widget grows into a sheet or dialog.
+3. **Phase B presets:** flip, door, carousel, cube (moved into the package, keeping its catalogue id), wipe, depth parallax, blur scrim; each tested at 0, 0.5 and 1 like Phase A, and benchmarked.
+4. **Shader add-on package** (`waypoint_shaders`, so apps that don't use shaders don't ship them): dissolve, ripple, pixelate, page curl, glitch, with a fallback where shader filters aren't supported; checked on both phones.
+
 ## 3. Architecture (proposal)
 
 ```

@@ -11,6 +11,7 @@ import 'predictive_back.dart';
 import 'presentation.dart';
 import 'presets.dart';
 import 'route_transition.dart';
+import 'shared_element.dart';
 
 /// Fling speed, in page fractions per second, above which releasing a back
 /// gesture follows the fling direction instead of the 50% threshold.
@@ -300,6 +301,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     _gestureActive = true;
     _gestureNavigator = navigator!..didStartUserGesture();
     _startRun(forward: false, driver: driver);
+    SharedFlights.start(this, arriving: false);
   }
 
   void _updateGesture(double deltaTowardsDismiss) {
@@ -460,8 +462,22 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     _monitorNavigator = MonitorHooks.navigatorInfo(navigator);
   }
 
+  /// The route this one covers (the page underneath), once known.
+  Route<dynamic>? get coveredRoute => _below;
+
   @override
   TickerFuture didPush() {
+    if (SharedFlights.anyElements) {
+      // Lay the new page out once, unseen, at full progress, so shared
+      // elements know where they land; fly from the next frame. (Hero does
+      // the same; this covers navigators without a HeroController.)
+      if (animation!.value == 0) offstage = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!isActive) return;
+        offstage = false;
+        SharedFlights.start(this, arriving: true);
+      });
+    }
     _report(NavigationAction.push);
     _startRun(forward: true, driver: _timedDriver);
     return super.didPush();
@@ -494,6 +510,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     if (run == null || run.forward) {
       _startRun(forward: false, driver: _timedDriver);
     }
+    SharedFlights.start(this, arriving: false);
     return super.didPop(result);
   }
 
@@ -511,6 +528,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   void dispose() {
+    SharedFlights.routeGone(this);
     if (!_popped) _report(NavigationAction.remove);
     _endRun(completed: false);
     if (_activeCoverers.remove(this)) _coverersChanged.value++;

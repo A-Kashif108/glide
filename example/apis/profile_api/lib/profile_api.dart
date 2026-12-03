@@ -18,5 +18,10 @@ class EditProfileRoute extends NavRoute<bool> {
   const EditProfileRoute();
 }
 
+/// The shared-element tag of the signed-in user's avatar. Put a
+/// `SharedElement` with it around an avatar, and it flies into the
+/// profile's avatar when the profile opens.
+const String profileAvatarTag = 'profile-avatar';
+
 /// Every route in this contract, for checking that an app registers them.
 const List<Type> profileRoutes = [ProfileRoute, EditProfileRoute];

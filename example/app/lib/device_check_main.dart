@@ -43,6 +43,7 @@ Future<void> _run() async {
     await _sheetDragDown();
     await _flowSwipes();
     await _tabs();
+    await _sharedElements();
   } catch (error, stack) {
     _check('no exception', false, '$error\n$stack');
   }
@@ -150,6 +151,69 @@ Future<void> _tabs() async {
   );
   await _tap('Home');
   await _wait(1200);
+}
+
+Future<void> _sharedElements() async {
+  // An activity card flies out of the home tab into a page above it.
+  await _tap('Activity 1');
+  await _wait(120);
+  _check('a flight is in the air mid-push', _flights() == 1);
+  await _wait(1200);
+  _check('... and gone once arrived', _flights() == 0);
+  _check('the activity page is above the tabs', _nav.root.routes.length == 2);
+  await _edgeSwipe();
+  await _wait(60);
+  final bool swipeFlight = _flights() == 1;
+  await _wait(1200);
+  _check('an edge swipe flies it back', swipeFlight);
+  _check('... and lands it: no flight left', _flights() == 0);
+  _check('the card is visible again', _visible('Activity 1'));
+
+  // The app bar avatar flies into the profile's.
+  await _tapTooltip('Profile');
+  await _wait(120);
+  _check('the avatar flies to profile', _flights() == 1);
+  await _wait(1200);
+  _check('... and lands', _flights() == 0 && _visible('Profile feature'));
+  await _edgeSwipe();
+  await _wait(1200);
+  _check('back home', _nav.root.routes.length == 1 && _flights() == 0);
+}
+
+/// Shared element flights on screen now.
+int _flights() {
+  int count = 0;
+  void visit(Element element) {
+    final Widget widget = element.widget;
+    if (widget is Positioned && widget.child is IgnorePointer) count++;
+    element.visitChildElements(visit);
+  }
+
+  WidgetsBinding.instance.rootElement!.visitChildElements(visit);
+  return count;
+}
+
+Future<void> _tapTooltip(String tooltip) async {
+  Rect? found;
+  void visit(Element element) {
+    final Widget widget = element.widget;
+    if (found == null && widget is IconButton && widget.tooltip == tooltip) {
+      final RenderObject? box = element.renderObject;
+      if (box is RenderBox && box.attached && box.hasSize) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        if (_hits(box, rect.center)) found = rect;
+      }
+    }
+    element.visitChildElements(visit);
+  }
+
+  WidgetsBinding.instance.rootElement!.visitChildElements(visit);
+  final Rect? rect = found;
+  if (rect == null) {
+    _check('find tooltip "$tooltip"', false);
+    return;
+  }
+  await _drag(rect.center, rect.center, const Duration(milliseconds: 50));
 }
 
 // -------------------------------------------------------------- helpers

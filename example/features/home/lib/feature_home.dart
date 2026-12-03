@@ -20,9 +20,56 @@ class HomeModule extends NavModule {
 
   @override
   void register(NavRegistry routes) {
-    routes.add<HomeRoute>(
-      (context, _) => const HomeScreen(),
-      link: RouteLink('/home', decode: (_) => const HomeRoute()),
+    routes
+      ..add<HomeRoute>(
+        (context, _) => const HomeScreen(),
+        link: RouteLink('/home', decode: (_) => const HomeRoute()),
+      )
+      // Above the tabs: the card's shared element flies out of the tab.
+      ..add<_ActivityRoute>(
+        (context, route) => _ActivityScreen(index: route.index),
+        level: NavLevel.root,
+        transition: RouteTransitions.fade(),
+      );
+  }
+}
+
+class _ActivityRoute extends NavRoute<void> {
+  const _ActivityRoute(this.index);
+  final int index;
+}
+
+/// One activity, its card grown into the page's header.
+class _ActivityScreen extends StatelessWidget {
+  const _ActivityScreen({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text('Activity ${index + 1}')),
+      body: ListView(
+        children: [
+          SharedElement(
+            tag: 'activity-$index',
+            color: colors.primaryContainer,
+            child: SizedBox(
+              height: 180,
+              child: Center(
+                child: Icon(
+                  Icons.receipt_long_rounded,
+                  size: 64,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+          for (final String line in const ['Paid', 'Card ending 4242', 'Today'])
+            ListTile(title: Text(line)).reactToTransitions(),
+        ],
+      ),
     );
   }
 }
@@ -49,7 +96,29 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
+      appBar: AppBar(
+        title: const Text('Home'),
+        actions: [
+          // Flies into the profile's avatar.
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: () => context.nav.push(const ProfileRoute()),
+            icon: SharedElement(
+              tag: profileAvatarTag,
+              borderRadius: 18,
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: colors.primaryContainer,
+                child: Icon(
+                  Icons.person_rounded,
+                  size: 20,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -90,11 +159,23 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           for (int i = 0; i < 4; i++)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.receipt_long_rounded),
-                title: Text('Activity ${i + 1}'),
-                subtitle: const Text('Reacts when a page opens from home'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SharedElement(
+                tag: 'activity-$i',
+                borderRadius: 12,
+                color: colors.surfaceContainerHighest,
+                // In flight the element is drawn outside its page, so it
+                // brings its own Material for the ListTile.
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    leading: const Icon(Icons.receipt_long_rounded),
+                    title: Text('Activity ${i + 1}'),
+                    subtitle: const Text('Opens with a shared element'),
+                    onTap: () => context.nav.push(_ActivityRoute(i)),
+                  ),
+                ),
               ),
             ).reactToTransitions(),
         ],

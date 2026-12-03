@@ -97,13 +97,19 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          CircleAvatar(
-            radius: 44,
-            backgroundColor: colors.primaryContainer,
-            child: Icon(
-              Icons.person_rounded,
-              size: 48,
-              color: colors.onPrimaryContainer,
+          Center(
+            child: SharedElement(
+              tag: profileAvatarTag,
+              borderRadius: 44,
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: colors.primaryContainer,
+                child: Icon(
+                  Icons.person_rounded,
+                  size: 48,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
             ),
           ).reactToTransitions(),
           const SizedBox(height: 12),
