@@ -390,6 +390,18 @@ These are hypotheses to measure, not claims.
 
 ---
 
+## 9a. Known gaps
+
+Tracked until fixed; each must be resolved or documented as a limit before publishing (M5).
+
+| # | Gap | Where it shows | Why | Plan |
+|---|---|---|---|---|
+| G1 | **State restoration doesn't run on iOS 27** | iPhone 16 Pro: backgrounded, process killed, relaunched fresh (2026-12-03) | Flutter 3.35 keeps restoration data in UIKit's view-controller restoration, which scene-based apps (required on iOS 27) don't use. Our router side works (tested; checked on Android). | Re-test on every Flutter upgrade; drop when Flutter restores under UIScene. Bridging now would need Flutter's private engine API. Low impact meanwhile: iOS rarely kills apps, and a user's swipe-away discards state anyway. |
+| G2 | **iOS 27 apps need a link bridge** | Without it, iOS ignores deep links (cold and warm) | Flutter 3.35 delivers links from the app delegate, which UIScene apps never receive | `LinkSceneDelegate` in the example (`ios/Runner/AppDelegate.swift`); document it for apps; drop when Flutter forwards scene URL opens. |
+| G3 | **Reveal transitions on a surface are clipped to it** | A blob into a sheet appears from the sheet's edge | The reveal acts on the presented surface | A container transform into a surface (M4, shared elements). |
+| G4 | **No sheet detents** | Half/full snap points | Not built | M4 or later. |
+| G5 | **The first frame of a push builds the whole page** | One slow frame on heavy pages (both phones) | A page-build cost, not the transition's | Measure pre-building one frame ahead (M5). |
+
 ## 10. Open questions
 
 1. **Final names** for the router and transitions packages.
