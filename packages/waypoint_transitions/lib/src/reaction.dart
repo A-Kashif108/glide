@@ -264,10 +264,12 @@ class _TransitionReactionState extends State<TransitionReaction> {
           Directionality.maybeOf(context) ?? TextDirection.ltr,
           origin,
         );
-        final double e = _local(exit, t, at.order);
-        offset += exit.offset * e + at.direction * exit.push * e;
-        scale *= _lerp(1, exit.scale, e);
-        opacity *= _lerp(1, exit.opacity, e);
+        if (!field.isStill) {
+          final double e = _local(exit, t, at.order);
+          offset += exit.offset * e + at.direction * exit.push * e;
+          scale *= _lerp(1, exit.scale, e);
+          opacity *= _lerp(1, exit.opacity, e);
+        }
         if (exit.hideSource &&
             field.hidesSource &&
             origin != null &&

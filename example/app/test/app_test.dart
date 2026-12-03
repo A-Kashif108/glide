@@ -433,6 +433,7 @@ void main() {
       'Popover',
       'Full-screen cover',
       'Sheet with another transition',
+      'Card grows into a sheet (container transform)',
     ]) {
       await tester.scrollUntilVisible(
         find.text(item),

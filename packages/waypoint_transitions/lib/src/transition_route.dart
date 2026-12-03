@@ -110,7 +110,17 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   /// How `TransitionReaction` elements on the page underneath move while
   /// this route covers it. See [_underneath].
-  ReactionField? get coveringReaction => _underneath.reaction;
+  ReactionField? get coveringReaction {
+    final ReactionField? reaction = _underneath.reaction;
+    if (reaction != null) return reaction;
+    // A sheet or dialog growing out of a widget (a container transform):
+    // the page stays still, but that widget hides while it is covered, or
+    // it would show twice.
+    if (!presentation.opaque && transition.coversOrigin) {
+      return const ReactionField.hideOrigin();
+    }
+    return null;
+  }
 
   /// The next route, when it is one of ours and Flutter will not hand us its
   /// exit itself (for example because the routes' result types differ).

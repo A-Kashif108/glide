@@ -149,6 +149,41 @@ class PresentationsDemo extends StatelessWidget {
                       .withSpring(),
             ),
           ),
+          // Material's container transform onto a surface: the card itself
+          // becomes the sheet.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Builder(
+              builder: (cardContext) => Material(
+                color: colors.tertiaryContainer,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _open<String>(
+                    cardContext,
+                    'card-sheet',
+                    SheetPresentation(color: colors.tertiaryContainer),
+                    const _Choices(
+                      title: 'The card became this sheet',
+                      options: ['Lovely'],
+                    ),
+                    transition: RouteTransitions.containerTransform(
+                      origin: TransitionOrigin.of(cardContext),
+                      originRadius: 16,
+                      radius: 28,
+                      color: colors.tertiaryContainer,
+                    ),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Card grows into a sheet (container transform)',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

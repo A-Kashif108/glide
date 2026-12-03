@@ -84,6 +84,7 @@ class RouteTransition {
     this.origin,
     this.reaction,
     this.label,
+    this.coversOrigin = false,
   });
 
   /// The duration used when none is given.
@@ -142,6 +143,12 @@ class RouteTransition {
   /// How `TransitionReaction` elements on the page underneath move while
   /// this transition covers it. Null leaves them still.
   final ReactionField? reaction;
+
+  /// Whether [enter] draws over [origin] even when the route is a sheet,
+  /// dialog or other surface (a container transform grows out of the
+  /// tapped widget). Then that widget hides while covered, though nothing
+  /// else on the page underneath reacts.
+  final bool coversOrigin;
 
   /// A short name for navigation events and logs, such as `blob`. Presets
   /// set it; `+` joins both sides' names.
@@ -215,6 +222,7 @@ class RouteTransition {
     Rect? origin,
     ReactionField? reaction,
     String? label,
+    bool? coversOrigin,
   }) => RouteTransition(
     enter: enter ?? this.enter,
     exit: exit ?? this.exit,
@@ -229,6 +237,7 @@ class RouteTransition {
     origin: origin ?? this.origin,
     reaction: reaction ?? this.reaction,
     label: label ?? this.label,
+    coversOrigin: coversOrigin ?? this.coversOrigin,
   );
 
   static PageAnimationBuilder? _chain(
@@ -273,6 +282,16 @@ class ReactionField {
        spread = false;
 
   /// Elements settle back in place, all together, without being pushed.
+  /// Nothing moves; only the element the transition grows out of hides
+  /// while covered. Used under a container transform onto a sheet or
+  /// dialog, where the page stays in view and shouldn't react.
+  const ReactionField.hideOrigin()
+    : _kind = _FieldKind.still,
+      edge = null,
+      anchored = false,
+      hidesSource = true,
+      spread = false;
+
   const ReactionField.settle()
     : _kind = _FieldKind.settle,
       edge = null,
@@ -281,6 +300,9 @@ class ReactionField {
       spread = false;
 
   final _FieldKind _kind;
+
+  /// Whether elements stay where they are (only the origin may hide).
+  bool get isStill => _kind == _FieldKind.still;
 
   /// For [ReactionField.fromEdge]: the side the new page enters from.
   final TransitionEdge? edge;
@@ -306,7 +328,7 @@ class ReactionField {
   ) {
     final double reach = page.longestSide <= 0 ? 1 : page.longestSide;
     switch (_kind) {
-      case _FieldKind.settle:
+      case _FieldKind.settle || _FieldKind.still:
         return (direction: Offset.zero, order: 0);
       case _FieldKind.radial:
         final Offset from = origin?.center ?? page.center(Offset.zero);
@@ -338,4 +360,4 @@ class ReactionField {
   }
 }
 
-enum _FieldKind { radial, edge, settle }
+enum _FieldKind { radial, edge, settle, still }

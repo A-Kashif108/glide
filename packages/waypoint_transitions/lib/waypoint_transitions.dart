@@ -14,6 +14,7 @@
 library;
 
 export 'src/back_gesture.dart' show BackGesture;
+export 'src/container_transform.dart' show ContainerTransform;
 export 'src/monitor.dart'
     show
         MonitorDescribed,

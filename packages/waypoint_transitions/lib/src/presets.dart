@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
+import 'container_transform.dart';
 import 'presentation.dart';
 import 'reveal.dart';
 import 'route_transition.dart';
@@ -333,6 +334,50 @@ abstract final class RouteTransitions {
     spring: spring,
     reaction: reaction,
   )).copyWith(label: 'shapeReveal');
+
+  /// Material's container transform: a container shaped and coloured like
+  /// the tapped widget ([origin], from `TransitionOrigin.of`) grows into
+  /// the new page, or into a sheet or dialog, and the content fades in
+  /// inside it (fade through). Pass the tapped widget's corner radius
+  /// ([originRadius]) and [color], and the surface's own radius at rest
+  /// ([radius]: 0 for a page, 28 for a Material sheet or dialog).
+  ///
+  /// For hero moments and shallow hierarchies (a card into its detail),
+  /// not for everyday navigation: it is the most dramatic pattern.
+  static RouteTransition containerTransform({
+    required Rect origin,
+    double originRadius = 12,
+    double radius = 0,
+    Color? color,
+    Duration duration = const Duration(milliseconds: 450),
+    Duration reverseDuration = const Duration(milliseconds: 400),
+  }) => RouteTransition(
+    label: 'containerTransform',
+    origin: origin,
+    coversOrigin: true,
+    duration: duration,
+    reverseDuration: reverseDuration,
+    curve: Curves.easeInOutCubic,
+    reaction: const ReactionField.radial(),
+    enter: (context, animation, child) => ContainerTransform(
+      animation: animation,
+      origin: origin,
+      originRadius: originRadius,
+      radius: radius,
+      color:
+          color ??
+          PresentationTheme.maybeOf(context)?.surfaceColor ??
+          const Color(0xFFF7F2FA),
+      child: child,
+    ),
+    exit: _containerDim,
+  );
+
+  static Widget _containerDim(
+    BuildContext context,
+    Animation<double> animation,
+    Widget child,
+  ) => _Dim(animation, 0.15, child);
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]
   /// elsewhere.
