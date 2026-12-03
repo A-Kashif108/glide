@@ -83,6 +83,7 @@ class RouteTransition {
     this.reducedMotion,
     this.origin,
     this.reaction,
+    this.label,
   });
 
   /// The duration used when none is given.
@@ -142,6 +143,10 @@ class RouteTransition {
   /// this transition covers it. Null leaves them still.
   final ReactionField? reaction;
 
+  /// A short name for navigation events and logs, such as `blob`. Presets
+  /// set it; `+` joins both sides' names.
+  final String? label;
+
   /// Runs both transitions at once. The left side wraps the right side, so
   /// `a + b` applies `b` to the page first, then `a`.
   ///
@@ -149,6 +154,9 @@ class RouteTransition {
   RouteTransition operator +(RouteTransition other) => copyWith(
     enter: _chain(enter, other.enter),
     exit: _chain(exit, other.exit),
+    label: label == null || other.label == null
+        ? label ?? other.label
+        : '$label + ${other.label}',
   );
 
   /// A copy with different timing.
@@ -206,6 +214,7 @@ class RouteTransition {
     RouteTransition? reducedMotion,
     Rect? origin,
     ReactionField? reaction,
+    String? label,
   }) => RouteTransition(
     enter: enter ?? this.enter,
     exit: exit ?? this.exit,
@@ -219,6 +228,7 @@ class RouteTransition {
     reducedMotion: reducedMotion ?? this.reducedMotion,
     origin: origin ?? this.origin,
     reaction: reaction ?? this.reaction,
+    label: label ?? this.label,
   );
 
   static PageAnimationBuilder? _chain(

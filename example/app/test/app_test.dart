@@ -1,7 +1,9 @@
+import 'package:example_app/gallery/gallery_screen.dart';
 import 'package:example_app/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 String location(WidgetTester tester) => GoRouter.of(
   tester.element(find.byType(Navigator).first),
@@ -65,7 +67,22 @@ void main() {
     await openGallery(tester);
     await tester.tap(find.text('Navigator.push'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Cube (custom)'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Cube (custom)'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(GalleryScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    // Centre it: at the viewport's bottom edge it sits under the tab bar.
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Cube (custom)')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cube (custom)'));
     await tester.pumpAndSettle();
     expect(find.text('Cube (custom) · 1'), findsOneWidget);
@@ -164,5 +181,133 @@ void main() {
     expect(tester.getCenter(find.text('Activity 1')), activityRest);
     expect(tester.getCenter(find.byType(NavigationBar)), tabBarRest);
     expect(location(tester), '/');
+  });
+
+  Future<void> openProfile(WidgetTester tester) async {
+    await tester.pumpWidget(const ExampleApp());
+    await tester.tap(find.text('Open profile'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('profile edit is a router page presented as a sheet', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    final double profileWidth = tester
+        .getRect(find.text('Profile feature'))
+        .width;
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/profile/edit');
+    // The sheet is up and Profile, behind it, is still there: stacked.
+    expect(find.text('Weekly summary email'), findsOneWidget);
+    expect(find.text('Profile feature'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('Profile feature')).width,
+      lessThan(profileWidth),
+    );
+
+    // A tap above the sheet closes it, and go_router hears about it.
+    await tester.tapAt(const Offset(400, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly summary email'), findsNothing);
+    expect(location(tester), '/profile');
+    expect(tester.getRect(find.text('Profile feature')).width, profileWidth);
+  });
+
+  testWidgets('the profile feature opens its own dialog and gets a result', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsNothing);
+    expect(find.text('Signed out'), findsOneWidget);
+  });
+
+  testWidgets('the navigation log follows routes across navigators', (
+    tester,
+  ) async {
+    final List<RouteChanged> events = [];
+    final VoidCallback stop = NavigationMonitor.listen((event) {
+      if (event is RouteChanged) events.add(event);
+    });
+    addTearDown(stop);
+
+    await openProfile(tester);
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(400, 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gallery'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Presentations'));
+    await tester.pumpAndSettle();
+
+    String line(RouteChanged e) =>
+        '${e.action.name} ${e.route.label} '
+                '${e.route.kind} ${e.route.navigator} ${e.cause?.name ?? ''}'
+            .trim();
+    expect(events.map(line), [
+      // go_router's page for the tab shell, reported by the root observer.
+      'push MaterialPageRoute MaterialPageRoute root',
+      'add / page home-tab',
+      'push /profile page root',
+      'push /profile/edit sheet root',
+      'pop /profile/edit sheet root barrier',
+      'pop /profile page root code',
+      'add /gallery page gallery-tab',
+      'push /gallery/presentations page gallery-tab',
+    ]);
+  });
+
+  Future<void> openPresentations(WidgetTester tester) async {
+    await openGallery(tester);
+    await tester.tap(find.text('Presentations'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a sheet from the gallery returns its choice', (tester) async {
+    await openPresentations(tester);
+    await tester.tap(find.text('Sheet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Amount'));
+    await tester.pumpAndSettle();
+    expect(find.text('sort-sheet returned: Amount'), findsOneWidget);
+  });
+
+  testWidgets('every presentation opens and closes', (tester) async {
+    await openPresentations(tester);
+    for (final String item in const [
+      'Sheet',
+      'Stacked sheet',
+      'Tall sheet with a list',
+      'Dialog',
+      'Side panel',
+      'Popover',
+      'Full-screen cover',
+      'Sheet with any transition',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(item),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+      final NavigatorState root = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      root.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Presentations'), findsOneWidget, reason: item);
+    }
   });
 }

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
+import 'monitor.dart';
 import 'predictive_back.dart';
+import 'presentation.dart';
 import 'presets.dart';
 import 'route_transition.dart';
 
@@ -12,13 +16,20 @@ import 'route_transition.dart';
 /// gesture follows the fling direction instead of the 50% threshold.
 const double _minFlingVelocity = 1;
 
-/// Turns a [PageRoute] into one driven by a [RouteTransition].
+/// Turns a [PageRoute] into one driven by a [RouteTransition] and shown
+/// with a [RoutePresentation].
 ///
 /// Handles both halves of the transition, timing (curve or spring),
-/// finger gestures, Android predictive back and reduced motion.
-mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
+/// finger gestures, Android predictive back, reduced motion, and reporting
+/// to [NavigationMonitor].
+mixin RouteTransitionMixin<T> on PageRoute<T>
+    implements PredictiveBackClient, MonitoredRoute {
   /// The transition that drives this route.
   RouteTransition get transition;
+
+  /// How the route is shown: a page, a sheet, a dialog... Defaults to a
+  /// full page.
+  RoutePresentation get presentation => const PagePresentation();
 
   /// Builds the page content.
   Widget buildContent(BuildContext context);
@@ -42,11 +53,14 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
     if (spring == null) return null;
     final double velocity = _handoffVelocity;
     _handoffVelocity = 0;
+    // Snap: a spring stops within a tolerance of its target, which would
+    // leave the page a fraction of a pixel off its resting place.
     return SpringSimulation(
       spring,
       controller!.value,
       forward ? 1 : 0,
       velocity,
+      snapToEnd: true,
     );
   }
 
@@ -205,10 +219,12 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
+    final Widget content = buildContent(context);
+    _widgetType ??= content.runtimeType.toString();
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
-      child: buildContent(context),
+      child: content,
     );
   }
 
@@ -219,19 +235,23 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final RoutePresentation presentation = this.presentation;
+    // The transition and gestures act on the presented surface (the whole
+    // page, or a sheet, dialog...), which the layout then places.
     Widget result = BackGestureDetector(
       gestures: _gestures,
       callbacks: BackGestureCallbacks(
         canStart: _canStartGesture,
-        onStart: _startGesture,
+        onStart: () => _startGesture(TransitionDriver.gesture),
         onUpdate: _updateGesture,
         onEnd: _endGesture,
         onAbandon: _abandonGesture,
       ),
-      child: child,
+      child: presentation.buildSurface(context, child),
     );
     final PageAnimationBuilder? enter = _visuals(context).enter;
     if (enter != null) result = enter(context, progress, result);
+    result = presentation.buildLayout(context, result);
 
     final RouteTransitionMixin<dynamic>? next = _nextWithOwnExit;
     if (next != null && !secondaryAnimation.isDismissed) {
@@ -242,6 +262,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
 
   List<BackGesture> get _gestures =>
       transition.gestures ??
+      presentation.gestures ??
       switch (defaultTargetPlatform) {
         TargetPlatform.iOS ||
         TargetPlatform.macOS => const [BackGesture.edge()],
@@ -261,9 +282,10 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
       popGestureEnabled &&
       !(navigator?.userGestureInProgress ?? true);
 
-  void _startGesture() {
+  void _startGesture(TransitionDriver driver) {
     _gestureActive = true;
     _gestureNavigator = navigator!..didStartUserGesture();
+    _startRun(forward: false, driver: driver);
   }
 
   void _updateGesture(double deltaTowardsDismiss) {
@@ -287,6 +309,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
     _gestureNavigator = null;
     if (navigator == null) return;
     if (!isActive) {
+      _endRun(completed: false);
       _releaseGestureFlag(navigator);
       return;
     }
@@ -304,6 +327,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
             controller.value,
             1,
             isCurrent ? velocity : 0,
+            snapToEnd: true,
           ),
         );
       } else {
@@ -315,6 +339,9 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
       }
     } else {
       _handoffVelocity = velocity;
+      _popCause = _run?.driver == TransitionDriver.predictiveBack
+          ? PopCause.predictiveBack
+          : PopCause.swipe;
       // Starts the reverse from the current value: a spring via
       // createSimulation, otherwise reverseTransitionDuration scaled by the
       // remaining distance.
@@ -333,12 +360,15 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
       controller.addStatusListener(listener);
     } else {
       navigator.didStopUserGesture();
+      // Already at rest, so no status change will end the run.
+      _monitorStatus(controller.status);
     }
   }
 
   void _abandonGesture() {
     if (!_gestureActive) return;
     _gestureActive = false;
+    _endRun(completed: false);
     final NavigatorState? navigator = _gestureNavigator;
     _gestureNavigator = null;
     if (navigator != null) _releaseGestureFlag(navigator);
@@ -370,7 +400,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
 
   @override
   void handleStartBackGesture({double progress = 0.0}) {
-    _startGesture();
+    _startGesture(TransitionDriver.predictiveBack);
     controller!.value = progress;
   }
 
@@ -398,15 +428,146 @@ mixin RouteTransitionMixin<T> on PageRoute<T> implements PredictiveBackClient {
   void install() {
     super.install();
     PredictiveBackArbiter.instance.register(this);
+    animation!.addStatusListener(_monitorStatus);
   }
 
   @override
+  TickerFuture didPush() {
+    _report(NavigationAction.push);
+    _startRun(forward: true, driver: _timedDriver);
+    return super.didPush();
+  }
+
+  @override
+  void didAdd() {
+    _report(NavigationAction.add);
+    super.didAdd();
+  }
+
+  @override
+  void didReplace(Route<dynamic>? oldRoute) {
+    _report(NavigationAction.replace, other: oldRoute);
+    super.didReplace(oldRoute);
+  }
+
+  @override
+  bool didPop(T? result) {
+    final PopCause cause =
+        _popCause ?? (_barrierTouched ? PopCause.barrier : PopCause.code);
+    _popCause = null;
+    _popped = true;
+    _report(NavigationAction.pop, cause: cause);
+    // A released gesture carries on with its own run.
+    final TransitionRun? run = _run;
+    if (run == null || run.forward) {
+      _startRun(forward: false, driver: _timedDriver);
+    }
+    return super.didPop(result);
+  }
+
+  /// Tells barrier taps apart from other pops.
+  @override
+  Widget buildModalBarrier() => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (_) => _barrierTouched = true,
+    // The barrier asks the navigator to maybe pop, which pops a few
+    // microtasks later (after `willPop`): forget the tap only after that.
+    onPointerUp: (_) => Timer.run(() => _barrierTouched = false),
+    onPointerCancel: (_) => _barrierTouched = false,
+    child: super.buildModalBarrier(),
+  );
+
+  @override
   void dispose() {
+    if (!_popped) _report(NavigationAction.remove);
+    _endRun(completed: false);
     if (_activeCoverers.remove(this)) _coverersChanged.value++;
     _abandonGesture();
     PredictiveBackArbiter.instance.unregister(this);
     _curved?.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------ monitoring
+
+  NavigatorInfo? _monitorNavigator;
+  String? _widgetType;
+  TransitionRun? _run;
+  PopCause? _popCause;
+  bool _barrierTouched = false;
+  bool _popped = false;
+
+  TransitionDriver get _timedDriver => transition.spring != null
+      ? TransitionDriver.spring
+      : TransitionDriver.curve;
+
+  @override
+  RouteInfo describeForMonitor() => RouteInfo(
+    id: MonitorHooks.idOf(this),
+    name: settings.name,
+    widget: _widgetType,
+    kind: presentation.kind,
+    transition: transition.label,
+    navigator: _monitorNavigator ??= MonitorHooks.navigatorInfo(navigator),
+  );
+
+  void _report(
+    NavigationAction action, {
+    Route<dynamic>? other,
+    PopCause? cause,
+  }) {
+    if (!MonitorHooks.enabled) return;
+    // Captured now: the route may have left its navigator by the time the
+    // event is built.
+    _monitorNavigator ??= MonitorHooks.navigatorInfo(navigator);
+    MonitorHooks.emit(
+      (time) => RouteChanged(
+        time: time,
+        route: describeForMonitor(),
+        action: action,
+        other: MonitorHooks.infoOf(
+          other ?? (action == NavigationAction.remove ? null : _below),
+        ),
+        cause: cause,
+      ),
+    );
+  }
+
+  void _startRun({required bool forward, required TransitionDriver driver}) {
+    if (!MonitorHooks.enabled) return;
+    _endRun(completed: false); // interrupted
+    _monitorNavigator ??= MonitorHooks.navigatorInfo(navigator);
+    final TransitionRun run = _run = MonitorHooks.startRun(
+      forward: forward,
+      driver: driver,
+      label: settings.name ?? _widgetType ?? presentation.kind,
+    );
+    MonitorHooks.emit(
+      (time) => TransitionStarted(
+        time: time,
+        route: describeForMonitor(),
+        forward: run.forward,
+        driver: run.driver,
+      ),
+    );
+  }
+
+  void _endRun({required bool completed}) {
+    final TransitionRun? run = _run;
+    if (run == null) return;
+    _run = null;
+    run.end(completed: completed, info: describeForMonitor);
+  }
+
+  void _monitorStatus(AnimationStatus status) {
+    final TransitionRun? run = _run;
+    // While a finger holds the page, reaching either end isn't the end.
+    if (run == null || _gestureActive) return;
+    if (status == AnimationStatus.completed) {
+      _endRun(completed: run.forward);
+    } else if (status == AnimationStatus.dismissed) {
+      _endRun(completed: !run.forward);
+    }
   }
 }
 
@@ -425,7 +586,9 @@ class _GestureAwareAnimation extends Animation<double>
   double get value => _linear() ? parent.value : _curved.value;
 }
 
-/// A [PageRoute] for `Navigator.push` that runs a [RouteTransition].
+/// A [PageRoute] for `Navigator.push` that runs a [RouteTransition] and
+/// shows its content with a [RoutePresentation]: as a page by default, or
+/// as a sheet, dialog, side panel, popover or full-screen cover.
 ///
 /// ```dart
 /// Navigator.of(context).push(
@@ -434,40 +597,66 @@ class _GestureAwareAnimation extends Animation<double>
 ///     builder: (context) => const DetailScreen(),
 ///   ),
 /// );
+///
+/// final String? choice = await Navigator.of(context).push(
+///   TransitionPageRoute<String>(
+///     presentation: const SheetPresentation(),
+///     builder: (context) => const SortOptions(),
+///   ),
+/// );
 /// ```
 class TransitionPageRoute<T> extends PageRoute<T> with RouteTransitionMixin<T> {
-  /// Creates a route.
+  /// Creates a route. [transition], [opaque] and the barrier settings
+  /// default to [presentation]'s.
   TransitionPageRoute({
     required this.builder,
-    this.transition = const RouteTransition(),
+    RouteTransition? transition,
+    this.presentation = const PagePresentation(),
     super.settings,
     super.requestFocus,
     this.maintainState = true,
     super.fullscreenDialog,
     super.allowSnapshotting,
-    super.barrierDismissible,
-    this.opaque = true,
-    this.barrierColor,
-    this.barrierLabel,
-  });
+    bool? barrierDismissible,
+    bool? opaque,
+    Color? barrierColor,
+    String? barrierLabel,
+  }) : _transition = transition,
+       _barrierDismissible = barrierDismissible,
+       _opaque = opaque,
+       _barrierColor = barrierColor,
+       _barrierLabel = barrierLabel;
 
-  /// Builds the page.
+  /// Builds the content.
   final WidgetBuilder builder;
 
+  final RouteTransition? _transition;
+  final bool? _barrierDismissible;
+  final bool? _opaque;
+  final Color? _barrierColor;
+  final String? _barrierLabel;
+
   @override
-  final RouteTransition transition;
+  RouteTransition get transition => _transition ?? presentation.transition;
+
+  @override
+  final RoutePresentation presentation;
 
   @override
   final bool maintainState;
 
   @override
-  final bool opaque;
+  bool get opaque => _opaque ?? presentation.opaque;
 
   @override
-  final Color? barrierColor;
+  bool get barrierDismissible =>
+      _barrierDismissible ?? presentation.barrierDismissible;
 
   @override
-  final String? barrierLabel;
+  Color? get barrierColor => _barrierColor ?? presentation.barrierColor;
+
+  @override
+  String? get barrierLabel => _barrierLabel ?? presentation.barrierLabel;
 
   @override
   Widget buildContent(BuildContext context) => builder(context);
@@ -476,29 +665,35 @@ class TransitionPageRoute<T> extends PageRoute<T> with RouteTransitionMixin<T> {
   String get debugLabel => '${super.debugLabel}(${settings.name})';
 }
 
-/// A [Page] that runs a [RouteTransition], for the Pages API and routers
-/// built on it, such as go_router's `pageBuilder`.
+/// A [Page] that runs a [RouteTransition] and shows its content with a
+/// [RoutePresentation], for the Pages API and routers built on it, such as
+/// go_router's `pageBuilder`. Sheets and dialogs declared this way are part
+/// of the route stack: deep links can open them and the back button closes
+/// them.
 ///
 /// ```dart
 /// GoRoute(
 ///   path: '/detail',
 ///   pageBuilder: (context, state) => TransitionPage(
 ///     key: state.pageKey,
-///     transition: RouteTransitions.sharedAxis(SharedAxis.x),
+///     name: state.uri.path,
+///     transition: RouteTransitions.sharedAxis(SharedAxis.horizontal),
 ///     child: const DetailScreen(),
 ///   ),
 /// )
 /// ```
 class TransitionPage<T> extends Page<T> {
-  /// Creates a page.
+  /// Creates a page. [transition], [opaque] and the barrier settings
+  /// default to [presentation]'s.
   const TransitionPage({
     required this.child,
-    this.transition = const RouteTransition(),
+    this.transition,
+    this.presentation = const PagePresentation(),
     this.maintainState = true,
     this.fullscreenDialog = false,
     this.allowSnapshotting = true,
-    this.opaque = true,
-    this.barrierDismissible = false,
+    this.opaque,
+    this.barrierDismissible,
     this.barrierColor,
     this.barrierLabel,
     super.key,
@@ -509,11 +704,14 @@ class TransitionPage<T> extends Page<T> {
     super.onPopInvoked,
   });
 
-  /// The page content.
+  /// The content.
   final Widget child;
 
-  /// The transition that drives the page.
-  final RouteTransition transition;
+  /// The transition that drives the page. Defaults to [presentation]'s.
+  final RouteTransition? transition;
+
+  /// How the page is shown.
+  final RoutePresentation presentation;
 
   /// See [ModalRoute.maintainState].
   final bool maintainState;
@@ -524,16 +722,16 @@ class TransitionPage<T> extends Page<T> {
   /// See [TransitionRoute.allowSnapshotting].
   final bool allowSnapshotting;
 
-  /// See [TransitionRoute.opaque].
-  final bool opaque;
+  /// See [TransitionRoute.opaque]. Defaults to [presentation]'s.
+  final bool? opaque;
 
-  /// See [ModalRoute.barrierDismissible].
-  final bool barrierDismissible;
+  /// See [ModalRoute.barrierDismissible]. Defaults to [presentation]'s.
+  final bool? barrierDismissible;
 
-  /// See [ModalRoute.barrierColor].
+  /// See [ModalRoute.barrierColor]. Defaults to [presentation]'s.
   final Color? barrierColor;
 
-  /// See [ModalRoute.barrierLabel].
+  /// See [ModalRoute.barrierLabel]. Defaults to [presentation]'s.
   final String? barrierLabel;
 
   @override
@@ -553,7 +751,11 @@ class _PageBasedTransitionRoute<T> extends PageRoute<T>
   TransitionPage<T> get _page => settings as TransitionPage<T>;
 
   @override
-  RouteTransition get transition => _page.transition;
+  RouteTransition get transition =>
+      _page.transition ?? _page.presentation.transition;
+
+  @override
+  RoutePresentation get presentation => _page.presentation;
 
   @override
   Widget buildContent(BuildContext context) => _page.child;
@@ -565,16 +767,19 @@ class _PageBasedTransitionRoute<T> extends PageRoute<T>
   bool get fullscreenDialog => _page.fullscreenDialog;
 
   @override
-  bool get opaque => _page.opaque;
+  bool get opaque => _page.opaque ?? _page.presentation.opaque;
 
   @override
-  bool get barrierDismissible => _page.barrierDismissible;
+  bool get barrierDismissible =>
+      _page.barrierDismissible ?? _page.presentation.barrierDismissible;
 
   @override
-  Color? get barrierColor => _page.barrierColor;
+  Color? get barrierColor =>
+      _page.barrierColor ?? _page.presentation.barrierColor;
 
   @override
-  String? get barrierLabel => _page.barrierLabel;
+  String? get barrierLabel =>
+      _page.barrierLabel ?? _page.presentation.barrierLabel;
 
   @override
   String get debugLabel => '${super.debugLabel}(${_page.name})';

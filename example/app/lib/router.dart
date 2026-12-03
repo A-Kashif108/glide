@@ -8,6 +8,8 @@ import 'gallery/demo_options.dart';
 import 'gallery/demo_screen.dart';
 import 'gallery/gallery_screen.dart';
 import 'gallery/pages_api_demo.dart';
+import 'gallery/presentations_demo.dart';
+import 'log/navigation_log_screen.dart';
 import 'shell.dart';
 import 'showcase/fluid_showcase.dart';
 
@@ -19,18 +21,28 @@ import 'showcase/fluid_showcase.dart';
 /// wires them together here, and chooses every transition.
 GoRouter createRouter() {
   final GlobalKey<NavigatorState> root = GlobalKey(debugLabel: 'root');
+  final GlobalKey<NavigatorState> homeTab = GlobalKey(debugLabel: 'home-tab');
+  final GlobalKey<NavigatorState> galleryTab = GlobalKey(
+    debugLabel: 'gallery-tab',
+  );
+  // Labelled keys name the navigators in the navigation log. Routes of
+  // waypoint_transitions report themselves; the observers add the others.
   return GoRouter(
     navigatorKey: root,
+    observers: [NavigationMonitor.observer()],
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [
           StatefulShellBranch(
+            navigatorKey: homeTab,
+            observers: [NavigationMonitor.observer()],
             routes: [
               GoRoute(
                 path: '/',
                 pageBuilder: (context, state) => TransitionPage<void>(
                   key: state.pageKey,
+                  name: state.uri.toString(),
                   child: HomeScreen(
                     // feature_home hands up only the tapped tile's rect.
                     onOpenProfile: (origin) =>
@@ -42,11 +54,14 @@ GoRouter createRouter() {
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: galleryTab,
+            observers: [NavigationMonitor.observer()],
             routes: [
               GoRoute(
                 path: '/gallery',
                 pageBuilder: (context, state) => TransitionPage<void>(
                   key: state.pageKey,
+                  name: state.uri.toString(),
                   child: const GalleryScreen(),
                 ),
                 routes: [
@@ -58,6 +73,7 @@ GoRouter createRouter() {
                       );
                       return TransitionPage<void>(
                         key: state.pageKey,
+                        name: state.uri.toString(),
                         transition: options.transition(context),
                         child: DemoScreen(options: options),
                       );
@@ -67,14 +83,34 @@ GoRouter createRouter() {
                     path: 'fluid',
                     pageBuilder: (context, state) => TransitionPage<void>(
                       key: state.pageKey,
+                      name: state.uri.toString(),
                       transition: RouteTransitions.parallax(),
                       child: const FluidShowcase(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'presentations',
+                    pageBuilder: (context, state) => TransitionPage<void>(
+                      key: state.pageKey,
+                      name: state.uri.toString(),
+                      transition: RouteTransitions.parallax(),
+                      child: const PresentationsDemo(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'log',
+                    pageBuilder: (context, state) => TransitionPage<void>(
+                      key: state.pageKey,
+                      name: state.uri.toString(),
+                      transition: RouteTransitions.parallax(),
+                      child: const NavigationLogScreen(),
                     ),
                   ),
                   GoRoute(
                     path: 'pages',
                     pageBuilder: (context, state) => TransitionPage<void>(
                       key: state.pageKey,
+                      name: state.uri.toString(),
                       transition: RouteTransitions.modal(),
                       child: const PagesApiDemo(),
                     ),
@@ -97,6 +133,7 @@ GoRouter createRouter() {
               : null;
           return TransitionPage<void>(
             key: state.pageKey,
+            name: state.uri.toString(),
             transition: origin == null
                 ? RouteTransitions.sharedAxis(
                     SharedAxis.horizontal,
@@ -107,9 +144,28 @@ GoRouter createRouter() {
                     color: Theme.of(context).colorScheme.primary,
                     originRadius: 24,
                   ),
-            child: const ProfileScreen(),
+            child: ProfileScreen(
+              onEditProfile: () => context.push('/profile/edit'),
+            ),
           );
         },
+        routes: [
+          // A sheet that is a real route: a deep link to /profile/edit
+          // opens it, the back button closes it, and the log shows it.
+          GoRoute(
+            path: 'edit',
+            parentNavigatorKey: root,
+            pageBuilder: (context, state) => TransitionPage<bool>(
+              key: state.pageKey,
+              name: state.uri.toString(),
+              presentation: SheetPresentation(
+                stacked: true,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+              ),
+              child: const EditProfileSheet(),
+            ),
+          ),
+        ],
       ),
     ],
   );

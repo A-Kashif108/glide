@@ -19,12 +19,16 @@ class BackGesture {
 
   /// A swipe towards [toward] that can start anywhere on the page.
   ///
-  /// Scrollables inside the page that scroll along the same axis win over
-  /// this gesture.
+  /// Inside a scrollable on the same axis, the scrollable scrolls first;
+  /// once it reaches its edge (a list at the top, a carousel at its first
+  /// item), the same drag carries on and moves the page.
   const BackGesture.anywhere({this.toward = TransitionEdge.end})
     : edgeExtent = null;
 
   /// A downward drag anywhere on the page, as used by modal sheets.
+  ///
+  /// A list inside that is scrolled to the top hands the drag over to the
+  /// page, so pulling down on the list closes the sheet.
   const BackGesture.dragToDismiss({this.toward = TransitionEdge.bottom})
     : edgeExtent = null;
 
@@ -110,6 +114,28 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
   final List<DragGestureRecognizer> _recognizers = [];
   bool _dragging = false;
 
+  // ------------------------------------------------- scroll hand-over
+  //
+  // A scrollable's own drag recognizer wins over ours, so a drag that
+  // starts on a list never reaches the page. Instead, the list's physics
+  // stop at the edge the page is dismissed from (no bounce while a finger
+  // is down), and its overscroll moves the page. While the page is pulled,
+  // the list is held still; pushing the page back to rest gives the drag
+  // back to the list.
+
+  final _Handoff _handoff = _Handoff();
+  ScrollBehavior? _innerBehavior;
+  ScrollBehavior? _behavior;
+
+  /// The gesture the overscroll is driving, while it is.
+  BackGesture? _handingOff;
+
+  /// How far the hand-over has pulled the page, as a fraction of its size.
+  double _pulled = 0;
+
+  int? _pointer;
+  VelocityTracker? _velocity;
+
   @override
   void initState() {
     super.initState();
@@ -130,6 +156,8 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
   @override
   void dispose() {
     _disposeRecognizers();
+    _handingOff = null;
+    _handoff.holding = false;
     if (_dragging) {
       _dragging = false;
       widget.callbacks.onAbandon();
@@ -210,6 +238,121 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
     }
   }
 
+  /// The first full-page gesture (no edge strip) for each scroll
+  /// direction that would move content towards dismissal.
+  Map<AxisDirection, BackGesture> _handoffGestures(TextDirection direction) {
+    final Map<AxisDirection, BackGesture> result = {};
+    for (final BackGesture gesture in widget.gestures) {
+      if (gesture.edgeExtent != null) continue;
+      final Offset unit = gesture.toward.toOffset(direction);
+      final AxisDirection axis = unit.dy > 0
+          ? AxisDirection.down
+          : unit.dy < 0
+          ? AxisDirection.up
+          : unit.dx > 0
+          ? AxisDirection.right
+          : AxisDirection.left;
+      result.putIfAbsent(axis, () => gesture);
+    }
+    return result;
+  }
+
+  ScrollBehavior _scrollBehavior(BuildContext context) {
+    final ScrollBehavior inner = ScrollConfiguration.of(context);
+    // Cached: a new behaviour on every frame would make every scrollable
+    // inside rebuild its scroll position while the transition runs.
+    if (!identical(inner, _innerBehavior) || _behavior == null) {
+      _innerBehavior = inner;
+      _behavior = inner.copyWith(
+        physics: _HandoffPhysics(
+          _handoff,
+          parent: inner.getScrollPhysics(context),
+        ),
+      );
+    }
+    return _behavior!;
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is! OverscrollNotification) return false;
+    final DragUpdateDetails? drag = notification.dragDetails;
+    final BackGesture? gesture =
+        _handoff.gestures[notification.metrics.axisDirection];
+    if (drag == null || gesture == null) return false;
+    final double along = _alongDismiss(gesture, drag.delta);
+    if (_handingOff == null) {
+      if (along <= 0 || _dragging || !widget.callbacks.canStart()) {
+        return false;
+      }
+      _handingOff = gesture;
+      _handoff.holding = true;
+      _dragging = true;
+      _pulled = 0;
+      widget.callbacks.onStart();
+    } else if (_handingOff != gesture) {
+      return false;
+    }
+    final double fraction = along / _pageExtent(gesture);
+    _pulled += fraction;
+    widget.callbacks.onUpdate(fraction);
+    if (_pulled <= 0) _endHandoff(0); // back at rest: the list takes over
+    return false;
+  }
+
+  void _endHandoff(double velocityTowardsDismiss) {
+    final BackGesture? gesture = _handingOff;
+    if (gesture == null) return;
+    _handingOff = null;
+    _handoff.holding = false;
+    if (!_dragging) return;
+    _dragging = false;
+    widget.callbacks.onEnd(velocityTowardsDismiss);
+  }
+
+  void _pointerDown(PointerDownEvent event) {
+    if (_pointer != null) return;
+    _pointer = event.pointer;
+    _handoff.fingerDown = true;
+    _velocity = VelocityTracker.withKind(event.kind)
+      ..addPosition(event.timeStamp, event.position);
+  }
+
+  void _pointerMove(PointerMoveEvent event) {
+    if (event.pointer == _pointer) {
+      _velocity?.addPosition(event.timeStamp, event.position);
+    }
+  }
+
+  void _pointerUp(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _handoff.fingerDown = false;
+    final BackGesture? gesture = _handingOff;
+    if (gesture == null) return;
+    final Offset velocity = event is PointerUpEvent
+        ? _velocity?.getVelocity().pixelsPerSecond ?? Offset.zero
+        : Offset.zero;
+    _endHandoff(_alongDismiss(gesture, velocity) / _pageExtent(gesture));
+  }
+
+  Widget _withHandoff(BuildContext context, Widget child) {
+    _handoff.gestures = _handoffGestures(Directionality.of(context));
+    if (_handoff.gestures.isEmpty) return child;
+    return Listener(
+      onPointerDown: _pointerDown,
+      onPointerMove: _pointerMove,
+      onPointerUp: _pointerUp,
+      onPointerCancel: _pointerUp,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: ScrollConfiguration(
+          behavior: _scrollBehavior(context),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.gestures.isEmpty) return widget.child;
@@ -243,7 +386,7 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
       );
     }
 
-    Widget result = widget.child;
+    Widget result = _withHandoff(context, widget.child);
     if (anywhere.isNotEmpty) {
       result = Listener(
         behavior: HitTestBehavior.translucent,
@@ -293,6 +436,46 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
         child: child,
       ),
     };
+  }
+}
+
+/// Shared between a detector and the physics it gives the scrollables
+/// inside it.
+class _Handoff {
+  /// Scroll directions that hand over at their leading edge, and to which
+  /// gesture.
+  Map<AxisDirection, BackGesture> gestures = const {};
+
+  /// A finger is on the content: stop at the leading edge rather than
+  /// bounce, so the overscroll can move the page.
+  bool fingerDown = false;
+
+  /// The page is pulled: hold the scrollable still.
+  bool holding = false;
+}
+
+class _HandoffPhysics extends ScrollPhysics {
+  const _HandoffPhysics(this.handoff, {super.parent});
+
+  final _Handoff handoff;
+
+  @override
+  _HandoffPhysics applyTo(ScrollPhysics? ancestor) =>
+      _HandoffPhysics(handoff, parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    if (handoff.gestures.containsKey(position.axisDirection)) {
+      if (handoff.holding) return value - position.pixels;
+      if (handoff.fingerDown) {
+        final double min = position.minScrollExtent;
+        if (value < position.pixels && position.pixels <= min) {
+          return value - position.pixels;
+        }
+        if (value < min && min < position.pixels) return value - min;
+      }
+    }
+    return super.applyBoundaryConditions(position, value);
   }
 }
 

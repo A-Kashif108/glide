@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 import 'router.dart';
 
-void main() => runApp(const ExampleApp());
+void main() {
+  // Every navigation, with frame times, in the console (`flutter run`,
+  // `adb logcat`, Xcode) and in the app's Navigation log screen. On in
+  // every build mode here because this app exists to be measured.
+  NavigationMonitor.logToConsole();
+  runApp(const ExampleApp());
+}
 
 /// App shell that composes the feature modules.
 ///

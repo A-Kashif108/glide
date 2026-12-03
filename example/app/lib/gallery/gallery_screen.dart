@@ -40,6 +40,22 @@ class _GalleryScreenState extends State<GalleryScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/gallery/fluid'),
           ),
+          ListTile(
+            leading: const Icon(Icons.web_stories_rounded),
+            title: const Text('Presentations'),
+            subtitle: const Text(
+              'Sheets, dialogs, side panels, popovers, covers',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/gallery/presentations'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.receipt_long_rounded),
+            title: const Text('Navigation log'),
+            subtitle: const Text('Where every route went, and how fast'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/gallery/log'),
+          ),
           const Divider(),
           _Section(
             title: 'Navigate with',

@@ -186,8 +186,41 @@ void main() {
     expect(controller.page, 1);
   });
 
-  testWidgets('a horizontal scrollable inside the page wins over anywhere '
-      'swipe', (tester) async {
+  testWidgets('a horizontal scrollable inside the page scrolls first', (
+    tester,
+  ) async {
+    final nav = await pumpApp(tester);
+    final ScrollController scroll = ScrollController(initialScrollOffset: 600);
+    addTearDown(scroll.dispose);
+    final route = await pushB(
+      tester,
+      nav,
+      transition: RouteTransitions.slide().withGestures(const [
+        BackGesture.anywhere(),
+      ]),
+      child: ListView(
+        controller: scroll,
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (int i = 0; i < 40; i++)
+            SizedBox(width: 100, child: Text('item $i')),
+        ],
+      ),
+    );
+    await tester.timedDragFrom(
+      const Offset(300, 300),
+      const Offset(400, 0),
+      const Duration(seconds: 1),
+    );
+    await tester.pumpAndSettle();
+    expect(scroll.offset, lessThan(600));
+    expect(route.isActive, isTrue);
+    expect(route.animation!.value, 1);
+  });
+
+  testWidgets('a scrollable at its edge hands the drag over to the page', (
+    tester,
+  ) async {
     final nav = await pumpApp(tester);
     final route = await pushB(
       tester,
@@ -197,17 +230,65 @@ void main() {
       ]),
       child: ListView(
         scrollDirection: Axis.horizontal,
-        children: [for (int i = 0; i < 20; i++) Text('item $i')],
+        children: [
+          for (int i = 0; i < 40; i++)
+            SizedBox(width: 100, child: Text('item $i')),
+        ],
       ),
     );
-    await tester.timedDragFrom(
-      const Offset(300, 300),
-      const Offset(450, 0),
-      const Duration(seconds: 1),
+    final TestGesture gesture = await tester.startGesture(
+      const Offset(200, 300),
     );
+    for (int i = 0; i < 26; i++) {
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // The list is at its start, so the page follows the finger, past the
+    // halfway point.
+    expect(route.animation!.value, lessThan(0.45));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(route.isActive, isFalse);
+  });
+
+  testWidgets('pushing a pulled page back gives the drag back to the list', (
+    tester,
+  ) async {
+    final nav = await pumpApp(tester);
+    final ScrollController scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final route = await pushB(
+      tester,
+      nav,
+      transition: RouteTransitions.slide(
+        from: TransitionEdge.bottom,
+      ).withGestures(const [BackGesture.dragToDismiss()]),
+      child: ListView(
+        controller: scroll,
+        children: [
+          for (int i = 0; i < 40; i++)
+            SizedBox(height: 100, child: Text('item $i')),
+        ],
+      ),
+    );
+    final TestGesture gesture = await tester.startGesture(
+      const Offset(400, 200),
+    );
+    for (int i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(route.animation!.value, lessThan(1));
+    expect(scroll.offset, 0); // held still while the page is pulled
+    for (int i = 0; i < 16; i++) {
+      await gesture.moveBy(const Offset(0, -20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(route.isActive, isTrue);
     expect(route.animation!.value, 1);
+    expect(scroll.offset, greaterThan(0)); // the rest of the drag scrolled
   });
 
   testWidgets('drag to dismiss pops a modal', (tester) async {

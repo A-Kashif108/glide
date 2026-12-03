@@ -26,6 +26,7 @@ abstract final class RouteTransitions {
 
   /// The incoming page fades in. The page underneath stays still.
   static RouteTransition fade() => RouteTransition(
+    label: 'fade',
     reaction: const ReactionField.settle(),
     enter: (context, animation, child) =>
         FadeTransition(opacity: animation, child: child),
@@ -41,6 +42,7 @@ abstract final class RouteTransitions {
     double exitDim = 0,
   }) {
     return RouteTransition(
+      label: 'slide',
       reaction: ReactionField.fromEdge(from),
       enter: (context, animation, child) => SlideTransition(
         position: animation.drive(
@@ -77,17 +79,16 @@ abstract final class RouteTransitions {
   /// iOS-style push: the new page slides in over the old one, which drifts a
   /// third of the way back and darkens slightly.
   static RouteTransition parallax({TransitionEdge from = TransitionEdge.end}) =>
-      slide(
-        from: from,
-        exitShift: 1 / 3,
-        exitDim: 0.1,
-      ).withTiming(duration: const Duration(milliseconds: 400));
+      (slide(from: from, exitShift: 1 / 3, exitDim: 0.1).withTiming(
+        duration: const Duration(milliseconds: 400),
+      )).copyWith(label: 'parallax');
 
   /// The incoming page grows from [begin] to full size around [alignment].
   static RouteTransition scale({
     double begin = 0.85,
     Alignment alignment = Alignment.center,
   }) => RouteTransition(
+    label: 'scale',
     reaction: const ReactionField.radial(hidesSource: false),
     enter: (context, animation, child) => ScaleTransition(
       scale: animation.drive(Tween<double>(begin: begin, end: 1)),
@@ -99,6 +100,7 @@ abstract final class RouteTransitions {
   /// Android-style zoom: the new page grows and fades in while the old one
   /// grows slightly past full size.
   static RouteTransition zoom() => RouteTransition(
+    label: 'zoom',
     reaction: const ReactionField.radial(hidesSource: false),
     enter: (context, animation, child) => FadeTransition(
       opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
@@ -121,6 +123,7 @@ abstract final class RouteTransitions {
   static RouteTransition fadeThrough({
     Color fillColor = const Color(0xFFFFFFFF),
   }) => RouteTransition(
+    label: 'fadeThrough',
     reaction: const ReactionField.settle(),
     enter: (context, animation, child) {
       final Animation<double> late = animation.drive(
@@ -170,6 +173,7 @@ abstract final class RouteTransitions {
     };
 
     return RouteTransition(
+      label: 'sharedAxis.${axis.name}',
       reaction: switch (axis) {
         SharedAxis.horizontal => const ReactionField.fromEdge(
           TransitionEdge.end,
@@ -218,6 +222,7 @@ abstract final class RouteTransitions {
   /// A sheet-style page that slides up from the bottom. On iOS and macOS it
   /// can be dragged down to dismiss; elsewhere it uses the system back.
   static RouteTransition modal() => slide(from: TransitionEdge.bottom).copyWith(
+    label: 'modal',
     duration: const Duration(milliseconds: 350),
     gestures: switch (defaultTargetPlatform) {
       TargetPlatform.iOS ||
@@ -240,13 +245,13 @@ abstract final class RouteTransitions {
     double originRadius = 20,
     double wobble = 0.14,
     SpringDescription? spring,
-  }) => RevealTransitions.blob(
+  }) => (RevealTransitions.blob(
     origin: origin,
     color: color,
     originRadius: originRadius,
     wobble: wobble,
     spring: spring,
-  );
+  )).copyWith(label: 'blob');
 
   /// Container transform: the [origin] widget's rounded rect (corner radius
   /// [originRadius]) stretches into the full page while its [color] melts
@@ -256,12 +261,12 @@ abstract final class RouteTransitions {
     Color? color,
     double originRadius = 16,
     SpringDescription? spring,
-  }) => RevealTransitions.morph(
+  }) => (RevealTransitions.morph(
     origin: origin,
     color: color,
     originRadius: originRadius,
     spring: spring,
-  );
+  )).copyWith(label: 'morph');
 
   /// Onboarding-style liquid swipe: a liquid bulge pushes in from [from],
   /// swells and floods the page. The bulge is centred on [origin] along the
@@ -271,28 +276,35 @@ abstract final class RouteTransitions {
     Rect? origin,
     Color? color,
     SpringDescription? spring,
-  }) => RevealTransitions.liquidSwipe(
+  }) => (RevealTransitions.liquidSwipe(
     from: from,
     origin: origin,
     color: color,
     spring: spring,
-  );
+  )).copyWith(label: 'liquidSwipe');
 
   /// The page pours down from the top, with [drops] drips hanging off its
   /// edge that stretch and then settle. [color] tints the liquid before the
   /// page shows through.
   static RouteTransition drip({Color? color, int drops = 7}) =>
-      RevealTransitions.drip(color: color, drops: drops);
+      (RevealTransitions.drip(
+        color: color,
+        drops: drops,
+      )).copyWith(label: 'drip');
 
   /// The page fills from the bottom like rising water, under a travelling
   /// wave.
   static RouteTransition liquidFill({Color? color}) =>
-      RevealTransitions.liquidFill(color: color);
+      (RevealTransitions.liquidFill(
+        color: color,
+      )).copyWith(label: 'liquidFill');
 
   /// A circle that grows from the centre of [origin] until it covers the
   /// page.
   static RouteTransition circularReveal({required Rect origin}) =>
-      RevealTransitions.circle(origin: origin);
+      (RevealTransitions.circle(
+        origin: origin,
+      )).copyWith(label: 'circularReveal');
 
   /// Build your own fluid transition: the incoming page is visible inside
   /// the [path] you return for each progress value. [origin] is passed to
@@ -312,7 +324,7 @@ abstract final class RouteTransitions {
     Curve curve = Curves.easeInOutCubic,
     SpringDescription? spring,
     ReactionField reaction = const ReactionField.radial(),
-  }) => RevealTransitions.shape(
+  }) => (RevealTransitions.shape(
     path: path,
     origin: origin,
     color: color,
@@ -320,7 +332,7 @@ abstract final class RouteTransitions {
     curve: curve,
     spring: spring,
     reaction: reaction,
-  );
+  )).copyWith(label: 'shapeReveal');
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]
   /// elsewhere.
@@ -331,7 +343,7 @@ abstract final class RouteTransitions {
 
   /// No animation: the page appears and disappears instantly.
   static RouteTransition none() =>
-      const RouteTransition(duration: Duration.zero);
+      const RouteTransition(duration: Duration.zero, label: 'none');
 }
 
 /// Darkens [child] by up to [maxOpacity] as [animation] goes to 1.
