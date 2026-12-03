@@ -135,6 +135,6 @@ Guards run at app, module (`NavModule.guards`) and route (`routes.add(guards:)`)
 
 A module that lists the route types other features open (`routeTypes`) registers only when one is first pushed or linked, and its `onEnter` (awaited) and `onExit` (after its last screen has gone) bracket its use.
 
-## Not yet
+## Coming back after the app is killed
 
-State restoration.
+`MaterialApp.router(restorationScopeId: 'app', routerConfig: nav.routerConfig)` saves the stacks (each route as its link, the open tab, each tab's stack) and restores them when the system relaunches the app. Restored routes pass their guards again. Routes without a `RouteLink` can't be saved, so a stack is restored up to the first one; flows restart at their first step.

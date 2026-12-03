@@ -223,7 +223,26 @@ class NavController implements Nav {
     return false;
   }
 
-  void _stacksChanged() {}
+  /// Tells the Router the navigation changed, so it saves the new state
+  /// for restoration (and reports the location). After the frame if a
+  /// Navigator reported the change while building.
+  void _stacksChanged() {
+    if (_disposed || _reportScheduled) return;
+    _reportScheduled = true;
+    void report() {
+      _reportScheduled = false;
+      if (!_disposed) _delegate.changed();
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => report());
+    } else {
+      scheduleMicrotask(report);
+    }
+  }
+
+  bool _reportScheduled = false;
 
   bool _disposed = false;
 
@@ -244,6 +263,22 @@ class _NavRouterDelegate extends RouterDelegate<Object> with ChangeNotifier {
 
   @override
   Widget build(BuildContext context) => NavStackView(stack: controller.root);
+
+  void changed() => notifyListeners();
+
+  /// The navigation state, for restoration and the platform's location.
+  @override
+  Object? get currentConfiguration => controller._snapshot();
+
+  /// Restoring after the app was killed in the background.
+  @override
+  Future<void> setRestoredRoutePath(Object configuration) {
+    if (configuration is _Snapshot) {
+      controller._restore(configuration.state).ignore();
+      return SynchronousFuture<void>(null);
+    }
+    return setNewRoutePath(configuration);
+  }
 
   @override
   Future<bool> popRoute() => controller._handleBack();
@@ -274,6 +309,12 @@ class _LinkParser extends RouteInformationParser<Object> {
 
   @override
   Future<Object> parseRouteInformation(RouteInformation routeInformation) {
+    final Object? state = routeInformation.state;
+    if (state is Map && state[_snapshotKey] == 1) {
+      return SynchronousFuture<Object>(
+        _Snapshot(Map<String, Object?>.from(state), routeInformation.uri.path),
+      );
+    }
     final Uri uri = routeInformation.uri;
     return SynchronousFuture<Object>(
       Uri(
@@ -282,4 +323,13 @@ class _LinkParser extends RouteInformationParser<Object> {
       ),
     );
   }
+
+  @override
+  RouteInformation? restoreRouteInformation(Object configuration) =>
+      configuration is _Snapshot
+      ? RouteInformation(
+          uri: Uri.parse(configuration.location),
+          state: configuration.state,
+        )
+      : null;
 }

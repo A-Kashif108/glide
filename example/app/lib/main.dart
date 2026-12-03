@@ -57,6 +57,9 @@ class _ExampleAppState extends State<ExampleApp> {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'waypoint example',
+      // Navigation comes back after the system kills the app in the
+      // background: every open route with a RouteLink is saved.
+      restorationScopeId: 'app',
       theme: ThemeData(colorSchemeSeed: Colors.indigo),
       routerConfig: widget.nav.routerConfig,
       // Sheets and dialogs take the app's colours, not the phone's light or

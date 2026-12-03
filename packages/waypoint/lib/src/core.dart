@@ -18,3 +18,4 @@ part 'core/controller.dart';
 part 'core/hosts.dart';
 part 'core/admission.dart';
 part 'core/links.dart';
+part 'core/restore.dart';
