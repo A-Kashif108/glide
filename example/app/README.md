@@ -21,4 +21,4 @@ Features never import each other, only contract packages. `lib/main.dart` (`crea
 - **Send money** is a flow from another feature: three steps on their own stack, closing as a whole with a `Payment`.
 - **The Gallery tab** has every transition (as typed routes or `Navigator.push`), the Fluid showcase, presentations, the navigation log, and a Pages API demo.
 
-Run it with `flutter run` from this directory. `lib/benchmark_main.dart` is the self-driving frame benchmark (see `docs/benchmarks/`).
+Run it with `flutter run` from this directory. Two self-driving entry points for devices that can't be scripted from outside (iOS 27): `lib/benchmark_main.dart`, the frame benchmark (see `docs/benchmarks/`), and `lib/device_check_main.dart`, which taps and swipes through profile, the sheet, the send-money flow and the tabs and writes PASS/FAIL lines to `check.log`.

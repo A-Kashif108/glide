@@ -346,7 +346,7 @@ These are hypotheses to measure, not claims.
 |---|---|
 | M0 | Repo setup. **Done.** |
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
-| M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power. |
+| M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power (back key, predictive back, tabs, flow) and the iPhone 16 Pro (`lib/device_check_main.dart`: 20 scripted checks of edge swipes in tabs, sheets and flows, all passing; 3 frames over the 8.3 ms budget in 14 transitions). |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
