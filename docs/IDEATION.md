@@ -327,7 +327,7 @@ routes.addTabs<ShellRoute>(tabs: (_) => const [HomeRoute(), GalleryRoute()],
 
 ### M3, still to do
 
-- **Check links on the phones:** Android cold and warm start (`adb shell am start -d waypoint://example/...`), iPhone (`devicectl ... --payload-url`, and whether `FlutterSceneDelegate` forwards URL opens while running).
+- ~~Check links on the phones~~ **Done** (2026-12-03). moto g06 power: cold and warm (`adb shell am start -d waypoint://example/...`), back through the built stack, a link registering the lazy payments module, a link replacing the running flow. iPhone 16 Pro (iOS 27): cold and warm (`devicectl ... --payload-url`). The device checks found and fixed: a startup crash (the log scheduled with Flutter before `runApp`), sheets following the phone's dark mode in a light app (`PresentationTheme`), and a closing flow reporting its step as popped. **iOS 27 needs a host bridge:** Flutter 3.35 delivers links from the app delegate, which UIScene apps never receive, so the example's `LinkSceneDelegate` (`ios/Runner/AppDelegate.swift`) forwards them, retrying until the router takes them (on a cold start it isn't listening yet). Expect to drop it when Flutter handles scene links itself.
 - **State restoration** of stacks (routes with a `RouteLink` can be restored through their codec; routes without one can't). Deferred to the end of M3, after links are checked on the phones.
 
 ### Transitions across modules (works today)
@@ -383,7 +383,7 @@ These are hypotheses to measure, not claims.
 | M0 | Repo setup. **Done.** |
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power (back key, predictive back, tabs, flow) and the iPhone 16 Pro (`lib/device_check_main.dart`: 20 scripted checks of edge swipes in tabs, sheets and flows, all passing; 3 frames over the 8.3 ms budget in 14 transitions). |
-| M3 | Guards, deep links, lazy modules, state restoration. **In progress:** guards, links and lazy modules built and tested; on-device link checks and restoration to do. |
+| M3 | Guards, deep links, lazy modules, state restoration. **In progress:** guards, links and lazy modules built, tested, and checked on both phones; restoration to do. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
 | Later | Web URL sync, pinch-to-close, optional code generator. |
