@@ -173,7 +173,8 @@ class NavStack extends ChangeNotifier {
     for (final _Entry<Object?> entry in _entries) {
       entry.dispose();
     }
-    _entries.clear();
+    // The entries stay: the stack's screen may rebuild once more while it
+    // leaves, and an empty Navigator would pop its last route.
     super.dispose();
   }
 
@@ -204,10 +205,14 @@ class _NavStackViewState extends State<NavStackView> {
     super.dispose();
   }
 
+  Widget? _last;
+
   @override
   Widget build(BuildContext context) {
     final NavStack stack = widget.stack;
-    return ListenableBuilder(
+    // A closed stack (its tab or flow is leaving) shows what it showed.
+    if (stack.isDisposed && _last != null) return _last!;
+    return _last = ListenableBuilder(
       listenable: stack,
       builder: (context, _) => HeroControllerScope(
         controller: _heroes,

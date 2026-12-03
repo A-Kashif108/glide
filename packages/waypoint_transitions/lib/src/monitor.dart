@@ -405,9 +405,20 @@ abstract final class NavigationMonitor {
     _pending.add((DateTime.now(), build));
     if (_flushScheduled) return;
     _flushScheduled = true;
-    SchedulerBinding.instance
-      ..addPostFrameCallback((_) => _flush())
-      ..ensureVisualUpdate();
+    // A microtask first: an app may navigate in `main` before `runApp` has
+    // created the binding (building its router, for example).
+    scheduleMicrotask(() {
+      final SchedulerBinding binding;
+      try {
+        binding = SchedulerBinding.instance;
+      } on FlutterError {
+        _flush(); // still no binding: deliver now, without waiting a frame
+        return;
+      }
+      binding
+        ..addPostFrameCallback((_) => _flush())
+        ..ensureVisualUpdate();
+    });
   }
 
   static void _flush() {

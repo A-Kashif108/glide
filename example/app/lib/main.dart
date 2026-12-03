@@ -59,6 +59,16 @@ class _ExampleAppState extends State<ExampleApp> {
       title: 'waypoint example',
       theme: ThemeData(colorSchemeSeed: Colors.indigo),
       routerConfig: widget.nav.routerConfig,
+      // Sheets and dialogs take the app's colours, not the phone's light or
+      // dark setting.
+      builder: (context, child) {
+        final ColorScheme colors = Theme.of(context).colorScheme;
+        return PresentationTheme(
+          surfaceColor: colors.surfaceContainerLow,
+          handleColor: colors.onSurfaceVariant.withValues(alpha: 0.4),
+          child: child!,
+        );
+      },
     );
   }
 }

@@ -57,6 +57,14 @@ class LazyThing extends NavRoute<void> {
   const LazyThing();
 }
 
+class Journey extends NavRoute<void> {
+  const Journey();
+}
+
+class Leg extends NavRoute<void> {
+  const Leg();
+}
+
 Completer<GuardResult>? vaultGate;
 
 class LinksModule extends NavModule {
@@ -125,6 +133,11 @@ class LinksModule extends NavModule {
         (context, _) => const SizedBox(height: 200, child: Screen('sign in')),
         presentation: const SheetPresentation(),
       )
+      ..addFlow<Journey>(
+        (_) => const Leg(),
+        presentation: const CoverPresentation(),
+      )
+      ..add<Leg>((context, _) => const Screen('leg'))
       ..add<NotFound>(
         (context, _) => const Screen('not found'),
         level: NavLevel.root,
@@ -329,5 +342,32 @@ void main() {
     await open(tester, nav, '/lazy');
     expect(lazy.registers, 1);
     expect(find.text('lazy thing'), findsOneWidget);
+  });
+
+  testWidgets('a link replacing a running flow closes it cleanly', (
+    tester,
+  ) async {
+    final List<NavigationEvent> events = [];
+    addTearDown(NavigationMonitor.listen(events.add));
+    final nav = await pumpLinks(tester);
+    nav.push(const Journey());
+    await tester.pumpAndSettle();
+    expect(find.text('leg'), findsOneWidget);
+    events.clear();
+    nav.openLink(Uri.parse('/users/q'));
+    // The app comes back to the foreground as the link arrives: everything
+    // rebuilds, the closing flow's screen too.
+    tester.view.physicalSize = const Size(2400, 1800);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(nav.root.routes, [isA<Shell>(), isA<User>()]);
+    // The flow is removed as a whole; its step isn't "popped".
+    expect(
+      events.whereType<RouteChanged>().where(
+        (e) => e.action == NavigationAction.pop,
+      ),
+      isEmpty,
+    );
   });
 }

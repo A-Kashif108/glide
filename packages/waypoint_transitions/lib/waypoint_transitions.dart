@@ -35,6 +35,7 @@ export 'src/presentation.dart'
         DialogPresentation,
         PagePresentation,
         PopoverPresentation,
+        PresentationTheme,
         RoutePresentation,
         SheetPresentation,
         SidePanelPresentation;

@@ -84,10 +84,54 @@ const SpringDescription _surfaceSpring = SpringDescription(
 );
 
 Color _defaultSurfaceColor(BuildContext context) =>
+    PresentationTheme.maybeOf(context)?.surfaceColor ??
     switch (MediaQuery.maybePlatformBrightnessOf(context)) {
       Brightness.dark => const Color(0xFF2B2930),
       _ => const Color(0xFFF7F2FA),
     };
+
+/// Default colours for sheets, dialogs, side panels and popovers that
+/// don't set their own. Put it above the app's navigator, fed from the
+/// app's theme, so presented surfaces match the app rather than the
+/// phone's light or dark setting:
+///
+/// ```dart
+/// MaterialApp.router(
+///   routerConfig: nav.routerConfig,
+///   builder: (context, child) => PresentationTheme(
+///     surfaceColor: Theme.of(context).colorScheme.surfaceContainerLow,
+///     handleColor: Theme.of(context).colorScheme.onSurfaceVariant
+///         .withValues(alpha: 0.4),
+///     child: child!,
+///   ),
+/// );
+/// ```
+///
+/// Without one, surfaces follow the phone's brightness.
+class PresentationTheme extends InheritedWidget {
+  /// Provides the defaults below.
+  const PresentationTheme({
+    required super.child,
+    this.surfaceColor,
+    this.handleColor,
+    super.key,
+  });
+
+  /// The background of presented surfaces.
+  final Color? surfaceColor;
+
+  /// The colour of a sheet's drag handle.
+  final Color? handleColor;
+
+  /// The nearest theme, if any.
+  static PresentationTheme? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PresentationTheme>();
+
+  @override
+  bool updateShouldNotify(PresentationTheme oldWidget) =>
+      surfaceColor != oldWidget.surfaceColor ||
+      handleColor != oldWidget.handleColor;
+}
 
 /// A full-screen page: the default presentation.
 class PagePresentation extends RoutePresentation {
@@ -653,7 +697,10 @@ class _Handle extends StatelessWidget {
         width: 32,
         height: 4,
         decoration: BoxDecoration(
-          color: color ?? const Color(0x66808080),
+          color:
+              color ??
+              PresentationTheme.maybeOf(context)?.handleColor ??
+              const Color(0x66808080),
           borderRadius: BorderRadius.circular(2),
         ),
       ),

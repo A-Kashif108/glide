@@ -358,6 +358,42 @@ void main() {
     });
   });
 
+  testWidgets('surfaces follow PresentationTheme, else the phone', (
+    tester,
+  ) async {
+    Color sheetColor() => tester
+        .widget<ColoredBox>(
+          find
+              .ancestor(
+                of: find.text('sheet'),
+                matching: find.byType(ColoredBox),
+              )
+              .last,
+        )
+        .color;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final nav = await pumpApp(tester);
+    final route = await present<void>(tester, nav, const SheetPresentation());
+    expect(sheetColor(), const Color(0xFF2B2930)); // the phone is dark
+    route.navigator!.pop();
+    await tester.pumpAndSettle();
+
+    final themed = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: themed,
+        builder: (context, child) => PresentationTheme(
+          surfaceColor: const Color(0xFFFFEEDD),
+          child: child!,
+        ),
+        home: const Screen(label: 'home'),
+      ),
+    );
+    await present<void>(tester, themed, const SheetPresentation());
+    expect(sheetColor(), const Color(0xFFFFEEDD)); // the app's, not dark
+  });
+
   group('dialog', () {
     testWidgets('is centred and closes from the barrier', (tester) async {
       final nav = await pumpApp(tester);
