@@ -213,7 +213,6 @@ class NavRegistry {
       );
     }
   }
-
 }
 
 class _Registration {
