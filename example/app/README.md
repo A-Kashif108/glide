@@ -4,17 +4,21 @@ App shell for testing waypoint across feature modules.
 
 ```
 example/
-  app/                 # shell: router, tab bar, transitions; depends on everything
-  features/home/       # depends on waypoint packages only
-  features/profile/    # depends on waypoint packages only
+  app/                  # shell: tabs, the gallery, the app's NavController; depends on everything
+  apis/profile_api/     # contract: ProfileRoute, EditProfileRoute (routes only)
+  apis/payments_api/    # contract: SendMoneyFlow, Payment
+  features/home/        # HomeModule; opens profile and payments through their contracts
+  features/profile/     # ProfileModule; builds profile_api's routes
+  features/payments/    # PaymentsModule; the send-money flow
+  go_router_app/        # waypoint_transitions inside a go_router app, no waypoint router
 ```
 
-Features never import each other. The shell wires them together in `lib/router.dart`, the same shape as a typical multi-module app:
+Features never import each other, only contract packages. `lib/main.dart` (`createNav`) is the one place that lists every module.
 
-- A bottom tab bar (`StatefulShellRoute`), where each tab has its own Navigator.
-- Profile opens on the root Navigator, above the tabs, as a blob grown from the Home tile that was tapped. `feature_home` hands up only that tile's screen rect; it knows nothing about `feature_profile`.
-- Home's elements (inside the Home tab's Navigator) and the tab bar react to the covering page. Profile's content rises in. Both reverse on back.
+- **Tabs.** `ShellRoute` is a `NavTabs` with a stack per tab (Home, Gallery), switched with a fade-through. Back at the Gallery tab's root returns to Home before leaving the app.
+- **Profile** opens above the tabs as a blob grown from the tapped Home tile: Home pushes `ProfileRoute` with `origin:` (the tile's rect), and `ProfileModule` chooses the transition. Home's elements and the tab bar react; Profile's content rises in.
+- **Edit profile** is a stacked sheet (`EditProfileRoute`, a route that returns `bool`); **Sign out** is a dialog route private to the profile feature.
+- **Send money** is a flow from another feature: three steps on their own stack, closing as a whole with a `Payment`.
+- **The Gallery tab** has every transition (as typed routes or `Navigator.push`), the Fluid showcase, presentations, the navigation log, and a Pages API demo.
 
-The Gallery tab has every transition, the Fluid showcase, and a Pages API demo.
-
-Run it with `flutter run` from this directory.
+Run it with `flutter run` from this directory. `lib/benchmark_main.dart` is the self-driving frame benchmark (see `docs/benchmarks/`).

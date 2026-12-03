@@ -6,7 +6,7 @@ A Flutter navigation package aimed at three goals:
 2. **Performance.**
 3. **Animating navigation in every way possible:** presets, custom transitions, gesture-driven and predictive back.
 
-Status: pre-alpha. Design and roadmap are in [`docs/IDEATION.md`](docs/IDEATION.md); milestone 1 is the animation engine.
+Status: pre-alpha. Design and roadmap are in [`docs/IDEATION.md`](docs/IDEATION.md). Milestone 1 (animation engine, presentations, observability) and milestone 2 (typed multi-module router) are done; milestone 3 is guards, deep links and lazy modules.
 
 ## Repository layout
 
@@ -17,14 +17,15 @@ packages/
   waypoint_transitions/  # animation engine; works with any Navigator, incl. go_router (milestone 1)
   waypoint/              # typed multi-module router, builds on waypoint_transitions
 example/
-  app/                   # app shell: wires the features together
-  features/home/         # feature module
-  features/profile/      # feature module
+  app/                   # app shell: wires the features together (waypoint router)
+  apis/                  # contract packages: routes only (profile_api, payments_api)
+  features/              # feature modules: home, profile, payments
+  go_router_app/         # waypoint_transitions inside a go_router app
 docs/
   IDEATION.md            # decisions, proposals, open questions, roadmap
 ```
 
-Dependencies only point down: `waypoint` depends on `waypoint_transitions`, never the reverse. Features never depend on each other.
+Dependencies only point down: `waypoint` depends on `waypoint_transitions`, never the reverse. Features never depend on each other, only on contract packages.
 
 ## Getting started
 

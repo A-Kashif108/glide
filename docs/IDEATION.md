@@ -246,52 +246,53 @@ Heavy pages can opt into snapshotting during the transition. The trade-off is th
 
 ---
 
-## 5. Router (proposal, M2–M3)
+## 5. Router (M2 built; M3 proposal)
 
-### Typed routes and modules
+### Built in M2 (2026-12-03)
 
 ```dart
 // profile_api: contract package, depended on by any feature that opens profile
-class ProfileRoute extends NavRoute<bool> {
-  const ProfileRoute({required this.userId});
-  final String userId;
-}
+class ProfileRoute extends NavRoute<void> { const ProfileRoute(); }
+class EditProfileRoute extends NavRoute<bool> { const EditProfileRoute(); }
 
 // feature_home: depends on profile_api, never on feature_profile
-final followed = await context.nav.push(ProfileRoute(userId: '42')); // bool?
+await context.nav.push(const ProfileRoute(), origin: TransitionOrigin.of(tile));
 
-// feature_profile: owns the screen
+// feature_profile: owns the screens
 class ProfileModule extends NavModule {
   @override
-  void register(Routes routes) {
-    routes.add<ProfileRoute>(
-      (r) => ProfileScreen(userId: r.userId),
-      transition: RouteTransitions.sharedAxis(SharedAxis.horizontal),
-      // Deep link codec: hand-written, since there is no codegen.
-      path: '/profile/:userId',
-      decode: (p) => ProfileRoute(userId: p.string('userId')),
-      encode: (r) => {'userId': r.userId},
-    );
+  void register(NavRegistry routes) {
+    routes
+      ..add<ProfileRoute>((context, _) => const ProfileScreen(),
+          level: NavLevel.root,
+          transitionFor: (context, route, origin) => origin == null ? ... : RouteTransitions.blob(origin: origin))
+      ..add<EditProfileRoute>((context, _) => const EditProfileSheet(),
+          presentation: const SheetPresentation(stacked: true));
   }
 }
 
 // app shell
-WaypointApp(modules: [HomeModule(), ProfileModule()], initial: const HomeRoute());
+final nav = NavController(modules: [AppModule(), HomeModule(), ProfileModule()], initial: const ShellRoute());
+MaterialApp.router(routerConfig: nav.routerConfig);
 ```
 
-- **Resolution:** `push` looks up the builder by the route's type, a constant-time map lookup with no string matching. Paths are parsed only for deep links.
-- **Missing registrations:** pushing an unregistered route throws an error that names the route and says which module should register it. A test helper asserts that every contract route is registered.
-- **Results:** `push` returns `Future<R?>`.
-- **Flows:** a module-owned nested stack (onboarding, checkout) that completes with a typed result.
-- **Tabs:** a shell with one stack per tab. Tabs build lazily, and tab switches are animated by the same engine.
-- **Guards:** async, at route, module or app level. They can allow the navigation or redirect to another typed route.
-- **Deep links:** URI → typed route through each route's codec, plus a stack builder that puts the right back stack behind it.
-- **Without a BuildContext:**
-  - `context.nav` for widgets;
-  - an injectable navigator object for blocs and services;
-  - a fake navigator for unit tests that records pushes.
-- **Agnostic to DI and state management:** modules get `onEnter` / `onExit` lifecycle hooks for setting up and tearing down DI scopes. There is no built-in container.
-- **Observers:** typed route events for analytics and screen tracking.
+- **Foundation:** Flutter's `Router` and Pages API. Each stack (root, a tab, a flow) is a `NavStack` shown by its own `Navigator(pages:)`. Pages are built once per entry and reused, so a push or pop never rebuilds the screens underneath (tested by build counts).
+- **Resolution:** by route type, a map lookup. Unregistered or duplicate routes fail with errors that name the route, the modules and the fix.
+- **Results:** `push` returns `Future<R?>`, typed by the route instance. Every exit completes it exactly once (tested per exit: value, `Navigator.pop`, back button, swipe, predictive back, barrier, replace, popUntil, disposal). A wrong-typed result is refused before it reaches the Navigator, which would otherwise break midway. Pops by code go through the Navigator's own `pop`, the same path as a back press.
+- **Where a route opens:** `NavLevel.nearest` (the pushing screen's stack) or `.root` (above tabs and flows). Default: pages nearest, other presentations (sheets, dialogs, covers) root. The module chooses; a push can override.
+- **Origin:** a push can pass `origin:` (the tapped widget's rect); the registration's `transitionFor` turns it into a transition (a blob). It is never a field of the contract route.
+- **Tabs** (`NavTabs`): a stack per tab, created on first show, kept with its state while hidden (offstage, tickers off); switches play any `RouteTransition` (fade-through by default); reselecting goes to the tab's root; back returns to the first tab before leaving. Found on the Moto and fixed: a tab Navigator at its root made Android stop sending back presses (Navigators ignore a `PopScope` when telling the platform whether they handle back); `NavTabs` now answers for itself. Also fixed for go_router apps: predictive back could close a page in a hidden tab.
+- **Flows** (`NavFlow`, `addFlow`): a nested stack that closes as a whole with a typed result; back on the first step leaves it.
+- **Back:** offered to the visible stack first (open tab, running flow), then outwards, through each Navigator's `maybePop` (so `PopScope` works).
+- **Without a context:** `NavController` is a `Nav` acting on the visible stack. **Tests:** `FakeNav` and `missingRoutes` in `package:waypoint/testing.dart`.
+- **Observability:** our routes report themselves; every router Navigator also gets a monitor observer (for `showDialog` and other foreign routes); tab switches are `TabSelected` events; stacks name their Navigators (`root`, `HomeRoute tab`, `SendMoneyFlow flow`).
+
+### M3 proposal
+
+- **Lazy modules:** a module will list its route types (`Set<Type> get routes`) so the registry can map types to modules without running `register`; `register` and the module's `onEnter` then run on the first push of one of its routes. Modules that don't list their types stay eager.
+- **Guards:** async, at route, module or app level; allow, or redirect to another typed route. Reported as monitor events.
+- **Deep links:** URI → typed route through a per-route codec (`path`, `decode`, `encode`), plus a stack builder for the back stack behind it, through `Router`'s route information parser.
+- **State restoration** of stacks.
 
 ### Transitions across modules (works today)
 
@@ -307,7 +308,7 @@ The example app demonstrates all three with real feature packages and a tab bar,
 
 - Features depend on the router, the transitions package and **contract packages**, never on another feature's implementation.
 - The app shell depends on everything.
-- The example app gets `*_api` contract packages in M2.
+- The example app has `profile_api` and `payments_api` contract packages (M2).
 
 ---
 
@@ -345,7 +346,7 @@ These are hypotheses to measure, not claims.
 |---|---|
 | M0 | Repo setup. **Done.** |
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
-| M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
+| M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power. |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |

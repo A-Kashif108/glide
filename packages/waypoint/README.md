@@ -1,5 +1,106 @@
 # waypoint (working name)
 
-Multi-module navigation for Flutter, built for performance and extensible animated transitions.
+Typed, multi-module navigation for Flutter, built on [`waypoint_transitions`](../waypoint_transitions).
 
-> Status: pre-alpha. The API is still being designed. See [`docs/IDEATION.md`](../../docs/IDEATION.md).
+> Status: pre-alpha (milestone 2). See [`docs/IDEATION.md`](../../docs/IDEATION.md).
+
+## Routes are typed values
+
+```dart
+// profile_api: a contract package, depended on by any feature that opens profile
+class ProfileRoute extends NavRoute<bool> {        // returns bool
+  const ProfileRoute({required this.userId});
+  final String userId;
+}
+
+// feature_home: depends on profile_api, never on feature_profile
+final bool? followed = await context.nav.push(
+  ProfileRoute(userId: '42'),
+  origin: TransitionOrigin.of(context),             // optional: grow from the tapped widget
+);
+```
+
+## Modules register screens
+
+```dart
+// feature_profile
+class ProfileModule extends NavModule {
+  const ProfileModule();
+
+  @override
+  void register(NavRegistry routes) {
+    routes
+      ..add<ProfileRoute>(
+        (context, route) => ProfileScreen(userId: route.userId),
+        transitionFor: (context, route, origin) => origin == null
+            ? RouteTransitions.parallax()
+            : RouteTransitions.blob(origin: origin),
+        level: NavLevel.root,                        // above any tabs
+      )
+      ..add<EditProfileRoute>(
+        (context, _) => const EditProfileSheet(),
+        presentation: const SheetPresentation(stacked: true),
+      );
+  }
+}
+
+// app
+final NavController nav = NavController(
+  modules: const [ShellModule(), HomeModule(), ProfileModule()],
+  initial: const ShellRoute(),
+);
+MaterialApp.router(routerConfig: nav.routerConfig);
+```
+
+Pushing looks the screen up by the route's type: no paths, no strings. An unregistered route fails with an error naming it and the call to add; a route registered twice names both modules.
+
+## Tabs and flows
+
+```dart
+// Tabs: a stack per tab, kept while other tabs are shown.
+routes.add<ShellRoute>((context, _) => NavTabs(
+  tabs: const [HomeRoute(), SearchRoute()],
+  builder: (context, tabs) => Scaffold(
+    body: tabs.view,
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: tabs.index,
+      onDestinationSelected: tabs.select,
+      destinations: const [...],
+    ),
+  ),
+));
+
+// Flows: a nested stack that closes with a typed result.
+routes.addFlow<SendMoneyFlow>((_) => const RecipientStep());
+// in a step:  context.nav.push(AmountStep(to));          // next step, inside the flow
+// at the end: NavFlow.of(context).complete(payment);      // closes the flow
+```
+
+## Results, back and gestures
+
+Every way a route can close completes its `push` exactly once: `pop(value)`, back button, swipe, Android predictive back, barrier tap, `replace`, `popUntil`, disposal. A result of the wrong type is refused with an error naming the route.
+
+Back goes to the open tab (or running flow) first, then outwards; at the root of another tab it returns to the first tab before leaving the app. Predictive back never acts on a hidden tab.
+
+## Without a BuildContext, and in tests
+
+`NavController` is a `Nav`: blocs and services can push onto whatever the user is looking at. Tests use `FakeNav` from `package:waypoint/testing.dart`:
+
+```dart
+final FakeNav nav = FakeNav();
+await tester.pumpWidget(MaterialApp(home: NavScope(nav: nav, child: const UserList())));
+await tester.tap(find.text('Ada'));
+expect(nav.pushed.single, isA<ProfileRoute>());
+nav.completeTop(true);
+
+// every contract route has a screen
+expect(missingRoutes(createNav(), profileRoutes), isEmpty);
+```
+
+## Seeing where navigation goes
+
+Every route's push, pop and close cause, every tab switch, with its navigator (`root`, `HomeRoute tab`, `SendMoneyFlow flow`), go to `NavigationMonitor` (see waypoint_transitions). Pages are named by route type, never by their arguments.
+
+## Not yet (milestone 3)
+
+Deep links (paths and codecs), guards, lazy modules, state restoration.
