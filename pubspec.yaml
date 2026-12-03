@@ -8,6 +8,7 @@ environment:
 workspace:
   - packages/waypoint_transitions
   - packages/waypoint
+  - packages/waypoint_shaders
   - example/app
   - example/features/home
   - example/features/profile

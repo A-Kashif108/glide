@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waypoint_shaders/waypoint_shaders.dart';
 import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 /// One entry in the gallery.
@@ -152,6 +153,36 @@ final List<CatalogEntry> catalog = [
     'Slide + blur',
     'The page underneath blurs as it is covered (expensive).',
     (_) => RouteTransitions.parallax() + RouteTransitions.blurScrim(),
+  ),
+  CatalogEntry(
+    'dissolve',
+    'Dissolve (shader)',
+    'The page forms through grainy noise with a glowing edge.',
+    (_) => ShaderTransitions.dissolve(),
+  ),
+  CatalogEntry(
+    'ripple',
+    'Ripple (shader)',
+    'The page spreads out as a ring of water.',
+    (_) => ShaderTransitions.ripple(),
+  ),
+  CatalogEntry(
+    'pixelate',
+    'Pixelate (shader)',
+    'The page resolves from big blocks to full detail.',
+    (_) => ShaderTransitions.pixelate(),
+  ),
+  CatalogEntry(
+    'glitch',
+    'Glitch (shader)',
+    'The page arrives torn and colour-split.',
+    (_) => ShaderTransitions.glitch(),
+  ),
+  CatalogEntry(
+    'pageCurl',
+    'Page curl (shader)',
+    'The page unrolls like a turned page of a book.',
+    (_) => ShaderTransitions.pageCurl(),
   ),
 ];
 

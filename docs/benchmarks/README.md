@@ -133,6 +133,22 @@ Same method as the iPhone preset table (3 rounds of push → pop and push → sw
 
 Carousel (two pages turned and scaled in 3D) and the blur (a full-page blur per frame, documented as expensive) cost the most; both stay mostly inside budget on this phone. Not yet run on the Moto.
 
+### Shader presets (M4, `waypoint_shaders`), iPhone 16 Pro, 2026-12-04
+
+Same method; parallax and blurScrim ran first as a reference. Budget 8.3 ms.
+
+| Preset | Frames | Build p90 | Build p99 | Raster p90 | Raster p99 | Missed (build) | Missed (raster) |
+|---|---|---|---|---|---|---|---|
+| parallax (reference) | 638 | 0.9 | 5.1 | 4.1 | 8.1 | 4 | 5 |
+| parallax + blurScrim | 639 | 0.9 | 4.6 | 3.9 | 7.2 | 3 | 2 |
+| dissolve | 872 | 1.0 | 2.7 | 4.1 | 6.3 | 2 | 2 |
+| ripple | 994 | 1.1 | 2.3 | 2.2 | 3.0 | 1 | 0 |
+| pixelate | 808 | 1.0 | 2.6 | 2.0 | 2.8 | 1 | 0 |
+| glitch | 752 | 1.2 | 2.3 | 2.1 | 3.2 | 2 | 0 |
+| pageCurl | 928 | 1.1 | 2.4 | 2.3 | 3.2 | 0 | 0 |
+
+The shaders cost less than a blur. Only the filter changes each frame and the page's picture is reused, so build time stays at about 1 ms. The few missed builds are the first frame of a push, which builds the heavy page, as they are for every preset. Frames were also captured mid-transition on the phone (`lib/shader_check_main.dart`) to confirm each effect draws. Not yet run on the Moto.
+
 ### Fluid showcase (blob + reacting elements), moto g06 power
 
 `integration_test/fluid_perf_test.dart` opens and closes Send and Rewards three times each.

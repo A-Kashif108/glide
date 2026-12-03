@@ -26,6 +26,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'package:profile_api/profile_api.dart';
 import 'package:waypoint/waypoint.dart';
+import 'package:waypoint_shaders/waypoint_shaders.dart';
 
 import 'gallery/catalog.dart';
 import 'gallery/demo_options.dart';
@@ -45,6 +46,8 @@ void main() {
   // stderr, not print: on iOS, `devicectl --console` sees the process's
   // standard streams but not the system log, where print goes.
   NavigationMonitor.logToConsole(printer: _out);
+  // Shader transitions fade until their shaders have loaded.
+  unawaited(ShaderTransitions.load());
   _log({'event': 'launched'});
   _writeFile();
   runApp(ExampleApp(nav: _nav));

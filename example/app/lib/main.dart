@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:feature_home/feature_home.dart';
 import 'package:feature_payments/feature_payments.dart';
 import 'package:feature_profile/feature_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:session_api/session_api.dart';
 import 'package:waypoint/waypoint.dart';
+import 'package:waypoint_shaders/waypoint_shaders.dart';
 
 import 'routes.dart';
 
@@ -12,6 +15,8 @@ void main() {
   // `adb logcat`, Xcode) and in the app's Navigation log screen. On in
   // every build mode here because this app exists to be measured.
   NavigationMonitor.logToConsole();
+  // Shader transitions fade until their shaders have loaded.
+  unawaited(ShaderTransitions.load());
   runApp(ExampleApp(nav: createNav()));
 }
 

@@ -96,6 +96,15 @@ M4 is done when the example app shows all of these and tests cover them:
 3. **Phase B presets:** flip, door, carousel, cube (moved into the package, keeping its catalogue id), wipe, depth parallax, blur scrim; each tested at 0, 0.5 and 1 like Phase A, and benchmarked.
 4. **Shader add-on package** (`waypoint_shaders`, so apps that don't use shaders don't ship them): dissolve, ripple, pixelate, page curl, glitch, with a fallback where shader filters aren't supported; checked on both phones.
 
+Status (2026-12-04): parts 1 to 4 are built and covered by tests. On the iPhone:
+
+- the device check passes;
+- shared-element frame times are recorded;
+- the expressive presets are benchmarked;
+- the shader presets are benchmarked and each one is seen drawing mid-transition.
+
+Left: the same checks on the Moto (shared elements, expressive presets, shader presets).
+
 ## 3. Architecture (proposal)
 
 ```

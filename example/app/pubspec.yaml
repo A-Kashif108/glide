@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   waypoint:
   waypoint_transitions:
+  waypoint_shaders:
   feature_home:
   feature_profile:
   feature_payments:
