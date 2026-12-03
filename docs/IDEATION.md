@@ -76,7 +76,7 @@ M1 is done when the example app shows all of these and tests cover them:
 | 1 | Works everywhere | **Done.** Tested with `Navigator.push`, the Pages API and go_router; the example app uses all three. |
 | 2 | Both pages animate | **Done**, including over a plain `MaterialPageRoute`. Limits: a *foreign* route underneath whose result type is incompatible with ours (e.g. `MaterialPageRoute<int>` under a `<String>` route) stays still, because Flutter's own hand-over checks the type; between our own routes it always works. A route with `fullscreenDialog: true` doesn't animate the page underneath and can't be swiped or predictive-backed (Flutter semantics). |
 | 3 | Any transition is interactive | **Done.** A full-page swipe or drag-to-dismiss gives way to a scrollable on the same axis until it reaches its edge, then the same drag moves the page (a list at the top closes its sheet; pushing the page back returns the drag to the list). Limit: a scrollable with explicit `ClampingScrollPhysics`/`BouncingScrollPhysics` isn't held still while the page is pulled. Checked on the iPhone: dragging a sheet's grid down closes the sheet. |
-| 4 | Predictive back | **Done in tests** (driven through the same engine messages Flutter's own tests use), including nested navigators. **Not yet checked on a physical Android 14+ device.** |
+| 4 | Predictive back | **Done**, in tests (through the same engine messages Flutter's own tests use, including nested navigators) and on the moto g06 power (Android 15, gesture navigation): the system back gesture drives the blob page and the stacked sheet, cancels back to rest, and commits; the log reports `by predictiveBack`. The device check found a bug the tests couldn't: a drag recognizer alone in the gesture arena won as soon as the finger landed, so the touch Android cancels to start its back gesture began (and ended) a drag that blocked predictive back. Drags now start only past the threshold. |
 | 5 | Pluggable timing | **Done**: curve or spring, finger velocity carried into the spring (tested: a fast release pops faster than a slow one from the same point), reversal mid-flight without a jump. Navigation that happens during a gesture (a push, or the route being removed) settles the page and releases the gesture state. |
 | 6 | Reduce motion | **Done.** |
 | 7 | Starter catalogue | **Done**: every Phase A preset, `+`, `interval`, and a custom cube transition in the example. |
@@ -344,7 +344,7 @@ These are hypotheses to measure, not claims.
 | Milestone | Contents |
 |---|---|
 | M0 | Repo setup. **Done.** |
-| M1 | Animation engine (§2), plus presentations and observability. **Nearly done:** everything is built and tested, and benchmarked on both phones; Android predictive back still needs a check on the phone. |
+| M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |

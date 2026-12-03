@@ -445,6 +445,10 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     // The controller, not `animation`: that is a proxy which reads as
     // completed while the route is offstage for its measuring frame.
     controller!.addStatusListener(_monitorStatus);
+    // Now, while the navigator is surely active: a route removed later may
+    // go with its navigator, when looking it up is no longer allowed. One
+    // cached lookup per navigator.
+    _monitorNavigator = MonitorHooks.navigatorInfo(navigator);
   }
 
   @override

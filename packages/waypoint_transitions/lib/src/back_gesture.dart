@@ -173,6 +173,15 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
           ? _HorizontalRecognizer(gate, debugOwner: this)
           : _VerticalRecognizer(gate, debugOwner: this);
       recognizer
+        // Often the only recognizer competing for a touch on a sheet or
+        // page, it would win the arena as soon as the finger lands and
+        // start a drag on a plain tap, or on a touch the system cancels to
+        // run its own back gesture, which then blocks predictive back.
+        // Start only once the finger has really moved.
+        ..onlyAcceptDragOnThreshold = true
+        // From where the finger landed, so the page doesn't trail the
+        // finger by the threshold distance.
+        ..dragStartBehavior = DragStartBehavior.down
         ..onStart = _handleStart
         ..onUpdate = ((DragUpdateDetails details) =>
             _handleUpdate(gesture, details))

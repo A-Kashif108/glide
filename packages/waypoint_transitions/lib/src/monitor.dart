@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as developer;
+import 'dart:ui' show FramePhase;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -588,6 +589,34 @@ class TransitionRun {
   }
 }
 
+/// The time per frame the display really gives, from the vsync times of
+/// consecutive frames, falling back to [reportedHz].
+///
+/// The reported rate can be wrong: a panel that supports 90 Hz but that
+/// the system holds at 60 reports 90. Consecutive frames start at least
+/// one vsync apart, so the short gaps between them give the real period
+/// (the lower quartile, to ride out timestamp jitter).
+@visibleForTesting
+Duration frameBudget(List<FrameTiming> timings, double reportedHz) {
+  final Duration reported = Duration(
+    microseconds: (1e6 / (reportedHz <= 0 ? 60 : reportedHz)).round(),
+  );
+  final List<FrameTiming> sorted = [...timings]
+    ..sort((a, b) => a.frameNumber - b.frameNumber);
+  final List<int> gaps = [];
+  for (int i = 1; i < sorted.length; i++) {
+    if (sorted[i].frameNumber != sorted[i - 1].frameNumber + 1) continue;
+    final int gap =
+        sorted[i].timestampInMicroseconds(FramePhase.vsyncStart) -
+        sorted[i - 1].timestampInMicroseconds(FramePhase.vsyncStart);
+    if (gap >= 4000) gaps.add(gap); // under 4ms: not a display period
+  }
+  // Too few frames to tell: trust the platform.
+  if (gaps.length < 4) return reported;
+  gaps.sort();
+  return Duration(microseconds: gaps[gaps.length ~/ 4]);
+}
+
 class _FrameStats {
   _FrameStats(this.timings, this.budget);
 
@@ -728,10 +757,9 @@ class _FrameMeter {
             ?.display
             .refreshRate ??
         60;
-    final Duration budget = Duration(
-      microseconds: (1e6 / (hz <= 0 ? 60 : hz)).round(),
+    window.onDone?.call(
+      _FrameStats(window.timings, frameBudget(window.timings, hz)),
     );
-    window.onDone?.call(_FrameStats(window.timings, budget));
   }
 }
 

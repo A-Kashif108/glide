@@ -214,6 +214,22 @@ void main() {
     expect(events.whereType<TransitionEnded>().single.completed, isTrue);
   });
 
+  testWidgets('listening after a push is safe when the navigator goes', (
+    tester,
+  ) async {
+    final nav = await pumpApp(tester);
+    nav.currentState!.push(page<void>('/a'));
+    await tester.pumpAndSettle();
+    final events = record();
+    // The whole app goes, routes and navigator together.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(
+      changes(events).map((e) => e.action),
+      contains(NavigationAction.remove),
+    );
+  });
+
   testWidgets('pushReplacement reports the push and the removal', (
     tester,
   ) async {

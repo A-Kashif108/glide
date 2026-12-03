@@ -212,6 +212,37 @@ void main() {
       variant: TargetPlatformVariant.mobile(),
     );
 
+    testWidgets('a tap on the sheet is not a drag', (tester) async {
+      final nav = await pumpApp(tester);
+      await present<void>(tester, nav, const SheetPresentation());
+      final List<NavigationEvent> events = [];
+      addTearDown(NavigationMonitor.listen(events.add));
+      await tester.tap(find.text('sheet'));
+      await tester.pumpAndSettle();
+      expect(events.whereType<TransitionStarted>(), isEmpty);
+    });
+
+    testWidgets('a touch the system takes over (its back gesture) leaves '
+        'predictive back free to drive the sheet', (tester) async {
+      final nav = await pumpApp(tester);
+      final route = await present<void>(tester, nav, const SheetPresentation());
+      // Android sends the touch, then cancels it when its back gesture
+      // claims it, then starts predictive back.
+      final TestGesture touch = await tester.startGesture(
+        tester.getCenter(find.text('sheet')),
+      );
+      await touch.cancel();
+      await tester.pump();
+      expect(route.navigator!.userGestureInProgress, isFalse);
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', 0.5);
+      await tester.pump();
+      expect(surfaceOf(tester, 'sheet').top, greaterThan(600 - 228 + 50));
+      await sendBackGesture(tester, 'commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(route.isActive, isFalse);
+    }, variant: android);
+
     testWidgets('on iOS a sheet has no edge swipe', (tester) async {
       final nav = await pumpApp(tester);
       final route = await present<void>(

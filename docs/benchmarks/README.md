@@ -22,7 +22,7 @@ Each preset writes `example/app/build/transition_<preset>.json`. In each file, t
 | Device | Role |
 |---|---|
 | iPhone (120 Hz) | High end, 8.3 ms frame budget |
-| moto g06 power (Android 15, 60 Hz) | Low end, 16.7 ms frame budget |
+| moto g06 power (Android 15, 60 Hz) | Low end, 16.7 ms frame budget. Its panel supports 90 Hz and Flutter reports 90, but the system holds it at 60; `NavigationMonitor` measures the real period from vsync times. |
 
 ## Results
 
