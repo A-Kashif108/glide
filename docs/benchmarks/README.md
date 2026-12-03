@@ -106,6 +106,17 @@ The benchmark now drives the waypoint router (`DemoRoute`, `ProfileRoute` with a
 
 Within run-to-run noise: no router cost. Both are well above the 2026-12-02 `flutter drive` numbers for the same presets, so the difference comes from the measuring method (in-app synthetic swipes vs flutter_driver) or the phone's state that day, not the code. Compare runs only within one method and one session. (These two runs also used the reported 90 Hz for the budget; `benchmark_main.dart` now measures the real 60 Hz period, as `NavigationMonitor` does.)
 
+### Shared element flight cost, iPhone 16 Pro, 2026-12-03
+
+`BENCH_ONLY=flight,noflight`: the same page pushed from home six times and popped, with a fade, once with its header a shared element matching home's first activity card (so the card flies) and once without. Times in ms; budget 8.3 ms.
+
+| Scenario | Frames | Build p90 | Build p99 | Raster p90 | Raster p99 | Missed (build) | Missed (raster) |
+|---|---|---|---|---|---|---|---|
+| flight | 459 | 1.1 | 3.2 | 1.2 | 7.5 | 0 | 3 |
+| noflight | 456 | 0.8 | 3.0 | 0.9 | 1.3 | 0 | 0 |
+
+All three missed frames are in the first two flights (one-time setup of the flight's layers); flights 3 to 6 missed none, at about 1 ms raster, like the page without a flight.
+
 ### Fluid showcase (blob + reacting elements), moto g06 power
 
 `integration_test/fluid_perf_test.dart` opens and closes Send and Rewards three times each.

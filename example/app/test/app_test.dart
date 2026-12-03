@@ -451,9 +451,7 @@ void main() {
     }
   });
 
-  Finder flight() => find.byWidgetPredicate(
-    (w) => w is Positioned && w.child is IgnorePointer,
-  );
+  Finder flight() => find.byKey(SharedElement.flightKey);
 
   testWidgets('shared element: an activity card flies out of the home tab '
       'into the page above, and back', (tester) async {

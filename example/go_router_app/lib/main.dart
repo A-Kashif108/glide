@@ -47,7 +47,7 @@ GoRouter createRouter() {
                       key: state.pageKey,
                       name: state.uri.path,
                       transition: RouteTransitions.parallax(),
-                      child: const _Page('Detail'),
+                      child: const _Detail(),
                     ),
                   ),
                 ],
@@ -121,6 +121,13 @@ class _Home extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         ListTile(
+          // Flies into the detail page's header (a shared element).
+          leading: const SharedElement(
+            tag: 'detail-icon',
+            borderRadius: 20,
+            color: Color(0xFFDDE1FF),
+            child: SizedBox.square(dimension: 40, child: Icon(Icons.star)),
+          ),
           title: const Text('Detail (parallax)'),
           onTap: () => context.push('/detail'),
         ).reactToTransitions(),
@@ -155,6 +162,28 @@ class _Page extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
     body: Center(child: Text(title).reactToTransitions()),
+  );
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Detail')),
+    body: const Column(
+      children: [
+        SharedElement(
+          tag: 'detail-icon',
+          color: Color(0xFFDDE1FF),
+          child: SizedBox(
+            height: 160,
+            width: double.infinity,
+            child: Icon(Icons.star, size: 72),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

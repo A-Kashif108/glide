@@ -136,6 +136,32 @@ Future<void> _run() async {
   root.popUntil((route) => route.settings.name != 'bench-sheet');
   await _wait(800);
 
+  // The same page pushed from home with and without a shared element
+  // flight (home's first activity card into the page's header), to see
+  // what a flight costs.
+  for (final bool flight in [true, false]) {
+    final String name = flight ? 'flight' : 'noflight';
+    if (!_wanted(name)) continue;
+    _nav.popUntil((_) => false);
+    await _wait(800);
+    await _scenario(name, () async {
+      for (int i = 0; i < rounds * 2; i++) {
+        unawaited(
+          root.push(
+            TransitionPageRoute<void>(
+              settings: RouteSettings(name: 'bench-$name'),
+              transition: RouteTransitions.fade(),
+              builder: (_) => _FlightPage(shared: flight),
+            ),
+          ),
+        );
+        await _wait(1000);
+        root.pop();
+        await _wait(1000);
+      }
+    });
+  }
+
   if (_wanted('blob')) {
     await _scenario('blob', () async {
       _nav.popUntil((_) => false);
@@ -305,4 +331,44 @@ Future<void> _swipe(Offset from, Offset to, Duration duration) async {
   gestures.handlePointerEvent(
     PointerUpEvent(pointer: pointer, position: at, timeStamp: _clock.elapsed),
   );
+}
+
+/// A detail page whose header is (or, for comparison, isn't) a shared
+/// element matching home's first activity card.
+class _FlightPage extends StatelessWidget {
+  const _FlightPage({required this.shared});
+
+  final bool shared;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final Widget header = SizedBox(
+      height: 180,
+      child: Center(
+        child: Icon(
+          Icons.receipt_long_rounded,
+          size: 64,
+          color: colors.onPrimaryContainer,
+        ),
+      ),
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Activity 1')),
+      body: ListView(
+        children: [
+          if (shared)
+            SharedElement(
+              tag: 'activity-0',
+              color: colors.primaryContainer,
+              child: header,
+            )
+          else
+            ColoredBox(color: colors.primaryContainer, child: header),
+          for (final String line in const ['Paid', 'Card ending 4242', 'Today'])
+            ListTile(title: Text(line)),
+        ],
+      ),
+    );
+  }
 }

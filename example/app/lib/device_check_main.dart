@@ -185,7 +185,7 @@ int _flights() {
   int count = 0;
   void visit(Element element) {
     final Widget widget = element.widget;
-    if (widget is Positioned && widget.child is IgnorePointer) count++;
+    if (widget.key == SharedElement.flightKey) count++;
     element.visitChildElements(visit);
   }
 

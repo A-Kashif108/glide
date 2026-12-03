@@ -35,6 +35,10 @@ class SharedElement extends StatefulWidget {
     super.key,
   });
 
+  /// The key of a flight's widget in the overlay, for tests and tools
+  /// that look for flights in progress.
+  static const Key flightKey = ValueKey<String>('shared-element-flight');
+
   /// Matches this element with the one on the other page.
   final Object tag;
 
@@ -386,6 +390,7 @@ class _Flight {
           );
         }
         return Positioned.fromRect(
+          key: SharedElement.flightKey,
           rect: rect,
           child: IgnorePointer(child: flying),
         );

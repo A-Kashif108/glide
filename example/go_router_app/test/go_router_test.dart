@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:go_router_example/main.dart';
+import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 void main() {
   late GoRouter router;
@@ -59,6 +60,28 @@ void main() {
     await tester.tap(find.text('Pear'));
     await tester.pumpAndSettle();
     expect(find.text('Picked Pear'), findsOneWidget);
+    expect(location(), '/');
+  });
+
+  testWidgets('a shared element flies on a go_router push and back', (
+    tester,
+  ) async {
+    await pump(tester);
+    Finder flight() => find.byKey(SharedElement.flightKey);
+    await tester.tap(find.text('Detail (parallax)'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(flight(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(flight(), findsNothing);
+    expect(location(), '/detail');
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(flight(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(flight(), findsNothing);
     expect(location(), '/');
   });
 }

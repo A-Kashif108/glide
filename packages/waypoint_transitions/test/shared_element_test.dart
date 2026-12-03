@@ -33,8 +33,7 @@ Widget page(String label, Rect rect, {double radius = 0, Color? color}) =>
       ),
     );
 
-Finder flight() =>
-    find.byWidgetPredicate((w) => w is Positioned && w.child is IgnorePointer);
+Finder flight() => find.byKey(SharedElement.flightKey);
 
 bool shown(WidgetTester tester, String label) => tester
     .widget<Visibility>(
