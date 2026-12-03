@@ -12,7 +12,11 @@ import 'route_transition.dart';
 /// background, its barrier, and its defaults: the transition and gestures
 /// used when the route doesn't name its own. Any [RouteTransition] and any
 /// [BackGesture] still work with any presentation, applied to the
-/// presented surface rather than the whole screen.
+/// presented surface rather than the whole screen. Unless the presentation
+/// is [opaque], the page underneath follows the presentation's own
+/// transition, not the route's: it is still in view, so it stays still (or
+/// shrinks back under a stacked sheet) instead of being dimmed again or
+/// having its elements pushed away.
 ///
 /// Because they are routes, sheets and dialogs are pushed and popped like
 /// pages: they return results, close with the back button and predictive
@@ -71,8 +75,8 @@ abstract class RoutePresentation {
 }
 
 /// A critically damped spring: no overshoot, so a surface anchored to an
-/// edge never lifts off it. Settles in about 350ms and carries a released
-/// finger's speed.
+/// edge never lifts off it. Most of the motion is done in about 300ms; it
+/// comes fully to rest at about 670ms. Carries a released finger's speed.
 const SpringDescription _surfaceSpring = SpringDescription(
   mass: 1,
   stiffness: 350,

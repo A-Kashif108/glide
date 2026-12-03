@@ -66,7 +66,7 @@ M1 is done when the example app shows all of these and tests cover them:
 9. **Tests.**
    - Every preset has widget tests at progress 0, 0.5 and 1.
    - The interaction tests cover gesture complete/cancel and predictive back.
-10. **Presentations are routes** (added 2026-12-03). Sheets, dialogs, side panels, popovers and full-screen covers are pushed and popped like pages, so push and pop see them, they return typed results, close with back and predictive back, and can be declared as router pages (a deep link can open a sheet). Any transition and gesture works on any presentation, applied to the presented surface.
+10. **Presentations are routes** (added 2026-12-03). Sheets, dialogs, side panels, popovers and full-screen covers are pushed and popped like pages, so push and pop see them, they return typed results, close with back and predictive back, and can be declared as router pages (a deep link can open a sheet). Any transition and gesture works on any presentation, applied to the presented surface; the page underneath follows the presentation.
 11. **Navigation is observable** (added 2026-12-03). One event stream reports every push, pop, replace and removal, with the navigator it happened in, why a route was popped (code, swipe, predictive back, barrier tap), how long each transition took and, optionally, its frame times. Our routes report themselves in every navigator; one observer per navigator adds routes from elsewhere. It costs nothing while no one listens.
 
 ### Status (2026-12-03, branch `m1-animation-engine`)
@@ -82,7 +82,7 @@ M1 is done when the example app shows all of these and tests cover them:
 | 7 | Starter catalogue | **Done**: every Phase A preset, `+`, `interval`, and a custom cube transition in the example. |
 | 8 | Frame times measured | **Done.** moto g06 power (60 Hz) and iPhone 16 Pro (120 Hz), in profile mode (`docs/benchmarks/`). On both, every animation frame fits the budget; the missed frames are the first frame of a push (building the heavy page) and first-time GPU setup. The iPhone run drives itself (`lib/benchmark_main.dart`) because `flutter drive` can't drive iOS 27 with Flutter 3.35. |
 | 9 | Tests | **Done**: 144 engine tests and 13 example-app tests. Every preset is checked at exactly 50% (pinned via predictive back) for both pages' position, scale and opacity, and pushed and popped end to end. Mid-transition frames of the main presets were also rendered to images and checked by eye. |
-| 10 | Presentations are routes | **Done**: sheet (fit or fixed height, keyboard-aware, stacked), dialog, side panel, popover, cover, each as `Route` and `Page`, tested for layout, barrier, results, gestures, hand-over and RTL. The example opens a sheet as a go_router page (`/profile/edit`) and a dialog from inside a feature. Not built: sheet detents. |
+| 10 | Presentations are routes | **Done**: sheet (fit or fixed height, keyboard-aware, stacked), dialog, side panel, popover, cover, each as `Route` and `Page`, tested for layout, barrier, results, gestures, hand-over and RTL. The example opens a sheet as a go_router page (`/profile/edit`) and a dialog from inside a feature. Not built: sheet detents; reveal transitions (blob, morph) on a surface are clipped to it rather than growing out of the tapped widget. |
 | 11 | Navigation is observable | **Done**: `NavigationMonitor`, tested for push/pop/replace/remove, pop causes, cancelled gestures, foreign routes through the observer, nested navigator names and measuring-frame timing. On the iPhone it reported every transition with its frame times. The example app logs to the console and has a Navigation log screen. |
 
 ---
@@ -207,7 +207,7 @@ Menus and toasts stay outside the route stack: they don't take focus or a back p
 
 **Observability.** `NavigationMonitor` events (`RouteChanged`, `TransitionStarted`, `TransitionEnded`, `TransitionFrames`) hold descriptions only (name, widget type, presentation, transition, navigator, a stable route id), never route arguments, so they are safe to log or send. Each transition also appears as a span in the DevTools timeline. Frame reports match the engine's frame timings to the frames a transition drew, by frame number. The router (M2) will add its own events (redirects, guards, deep-link resolution) to the same stream.
 
-Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, `BackGesture.pinch`, and sheet detents (snap points such as half and full height).
+Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, `BackGesture.pinch`, sheet detents (snap points such as half and full height), and growing a widget into a sheet or dialog (a container transform into a surface; today reveal transitions on a surface are clipped to it).
 
 ### Catalogue, phased
 

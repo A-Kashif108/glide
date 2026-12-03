@@ -168,7 +168,7 @@ class RouteChanged extends NavigationEvent {
       ..write(route.label);
     final List<String> details = [
       if (route.label != route.widget && route.widget != null) route.widget!,
-      if (route.kind != 'page') route.kind,
+      if (route.kind != 'page' && route.kind != route.label) route.kind,
       if (route.transition != null) route.transition!,
       if (cause != null && cause != PopCause.code) 'by ${cause!.name}',
     ];

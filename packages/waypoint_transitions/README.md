@@ -166,7 +166,7 @@ GoRoute(
 | `CoverPresentation` | Full screen, for flows you finish or cancel. |
 | `PagePresentation` | The default. |
 
-Each has a default transition and gesture, and any transition or gesture can replace them: they then act on the sheet or dialog rather than the whole screen. The content should bring its own `Material` if its widgets need one.
+Each has a default transition and gesture, and any transition or gesture can replace them: they then act on the sheet or dialog rather than the whole screen. The page underneath follows the presentation, not the transition: it stays still (or shrinks back under a stacked sheet), since it is still in view. The content should bring its own `Material` if its widgets need one.
 
 ### See where navigation goes
 
@@ -196,5 +196,6 @@ Routes of this package report themselves in every navigator. To include other ro
 - A full-page swipe or drag-to-dismiss gives way to a scrollable inside the page on the same axis until it reaches its edge. Explicit `ClampingScrollPhysics` or `BouncingScrollPhysics` on that scrollable skip the hand-over's physics, so the scrollable isn't held still while the page is pulled.
 - Popover anchors are in global coordinates, so push popovers on a navigator that fills the screen.
 - No sheet detents (half / full snap points) yet.
+- Reveal transitions (`blob`, `morph`, `circularReveal`, ...) on a sheet, dialog or popover are clipped to that surface, so they appear from its edge rather than from the tapped widget. Growing a widget into a sheet (a container transform into a surface) is planned.
 - A non-package route underneath only animates out if its result type is compatible with the incoming route's (Flutter's own check).
 - `fullscreenDialog: true` turns off the exit half, swipe gestures and predictive back for that route, matching Flutter's own routes.

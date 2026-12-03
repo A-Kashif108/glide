@@ -91,11 +91,25 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   // ----------------------------------------------------------------- visuals
 
-  RouteTransition _visuals(BuildContext context) {
+  RouteTransition _visuals(BuildContext context, [RouteTransition? of]) {
+    final RouteTransition source = of ?? transition;
     final bool reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (!reduce) return transition;
-    return transition.reducedMotion ?? RouteTransitions.reducedMotionFallback;
+    if (!reduce) return source;
+    return source.reducedMotion ?? RouteTransitions.reducedMotionFallback;
   }
+
+  /// What decides how the page underneath moves: this route's transition
+  /// when it covers the whole page, otherwise its presentation. On a sheet,
+  /// dialog, side panel or popover, the transition shapes the surface, but
+  /// the page stays visible around it: it should stay still (or shrink back
+  /// for a stacked sheet), not be dimmed a second time over the barrier or
+  /// have its elements pushed away for as long as the surface is open.
+  RouteTransition get _underneath =>
+      presentation.opaque ? transition : presentation.transition;
+
+  /// How `TransitionReaction` elements on the page underneath move while
+  /// this route covers it. See [_underneath].
+  ReactionField? get coveringReaction => _underneath.reaction;
 
   /// The next route, when it is one of ours and Flutter will not hand us its
   /// exit itself (for example because the routes' result types differ).
@@ -189,7 +203,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   /// Cupertino routes keep their own behaviour.
   @override
   DelegatedTransitionBuilder? get delegatedTransition =>
-      transition.exit == null ? null : _delegatedExit;
+      _underneath.exit == null ? null : _delegatedExit;
 
   Widget? _delegatedExit(
     BuildContext context,
@@ -205,7 +219,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     // progress, only to measure it. That must not show on the visible page
     // underneath, or it jumps to "fully covered" for one frame.
     if (offstage) return child;
-    final PageAnimationBuilder? exit = _visuals(context).exit;
+    final PageAnimationBuilder? exit = _visuals(context, _underneath).exit;
     return exit == null ? child : exit(context, progress, child);
   }
 
@@ -454,6 +468,9 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   bool didPop(T? result) {
+    // A drawer or persistent sheet inside the page closes first; the route
+    // itself stays.
+    if (willHandlePopInternally) return super.didPop(result);
     final PopCause cause =
         _popCause ?? (_barrierTouched ? PopCause.barrier : PopCause.code);
     _popCause = null;

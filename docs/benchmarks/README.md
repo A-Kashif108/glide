@@ -91,7 +91,7 @@ xcrun devicectl device copy from --device <id> --domain-type appDataContainer \
 - **Raster misses come from first times.** fade ran first and holds the run's worst raster frame (43 ms), which is one-time GPU setup. In the sheet scenario, the misses are all in the first open, the first close and the first drag-close; every later sheet transition had none (the per-transition `[nav] frames` lines show it). The blob's 15 misses in an earlier run were caused by the benchmark leaving stacked sheets underneath; on its own it misses 1 frame in 868.
 - **The sheet's drag-to-dismiss hand-over works on the device:** the drag starts on the heavy grid, which is at its top, and the sheet closes (`pop ... by swipe` in the log).
 
-**iOS 27 needs the UIScene lifecycle.** Without a scene manifest in `Info.plist`, iOS 27 stops the app at launch (`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`, SIGTRAP). That, not the VM service, is what kept `flutter drive` waiting earlier. The example app now declares Flutter's `FlutterSceneDelegate` in its scene manifest.
+**iOS 27 needs the UIScene lifecycle.** Without a scene manifest in `Info.plist`, iOS 27 stops the app at launch (`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`, SIGTRAP). That is probably what kept `flutter drive` waiting earlier (not retried since). The example app now declares Flutter's `FlutterSceneDelegate` in its scene manifest.
 
 ### Fluid showcase (blob + reacting elements), moto g06 power
 

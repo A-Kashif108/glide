@@ -132,21 +132,21 @@ class PresentationsDemo extends StatelessWidget {
           ),
           const Divider(),
           _Item(
-            icon: Icons.bubble_chart_rounded,
-            title: 'Sheet with any transition',
-            subtitle: 'A blob from the tapped row, into a sheet.',
-            onTap: (Rect origin) => _open<String>(
+            icon: Icons.auto_fix_high_rounded,
+            title: 'Sheet with another transition',
+            subtitle: 'Fades and grows from the bottom instead of sliding.',
+            onTap: (_) => _open<String>(
               context,
-              'blob-sheet',
+              'grow-sheet',
               SheetPresentation(color: colors.primaryContainer),
-              const _Choices(
-                title: 'Grown from the row',
-                options: ['Nice', 'Very nice'],
-              ),
-              transition: RouteTransitions.blob(
-                origin: origin,
-                color: colors.primaryContainer,
-              ),
+              const _Choices(title: 'Grown, not slid', options: ['Nice']),
+              transition:
+                  (RouteTransitions.fade() +
+                          RouteTransitions.scale(
+                            begin: 0.9,
+                            alignment: Alignment.bottomCenter,
+                          ))
+                      .withSpring(),
             ),
           ),
         ],

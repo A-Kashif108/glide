@@ -470,6 +470,82 @@ void main() {
     });
   });
 
+  testWidgets('a reveal on a sheet shapes the sheet; the page underneath '
+      'stays still and undimmed', (tester) async {
+    final nav = await pumpApp(
+      tester,
+      home: Screen(
+        label: 'home',
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: const SizedBox(
+            height: 60,
+            child: Center(child: Text('row')),
+          ).reactToTransitions(),
+        ),
+      ),
+    );
+    final Rect row = tester.getRect(find.text('row'));
+    Finder dimBelow() => find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == const Color.fromRGBO(0, 0, 0, 0.25),
+    );
+    double rowOpacity() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.text('row'), matching: find.byType(Opacity))
+              .first,
+        )
+        .opacity;
+
+    await present<void>(
+      tester,
+      nav,
+      const SheetPresentation(),
+      transition: RouteTransitions.blob(origin: row),
+      settle: false,
+    );
+    for (final int ms in [100, 300, 1000]) {
+      await tester.pump(Duration(milliseconds: ms));
+      // The tapped row neither moves nor hides: the page is still in view.
+      expect(tester.getRect(find.text('row')), row, reason: '$ms ms');
+      expect(rowOpacity(), 1, reason: '$ms ms');
+    }
+    await tester.pumpAndSettle();
+    expect(dimBelow(), findsNothing); // only the barrier dims
+    expect(surfaceOf(tester, 'sheet').bottom, 600);
+  });
+
+  testWidgets('a reveal on a full page still moves the page underneath', (
+    tester,
+  ) async {
+    final nav = await pumpApp(
+      tester,
+      home: Screen(
+        label: 'home',
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: const SizedBox(
+            height: 60,
+            child: Center(child: Text('row')),
+          ).reactToTransitions(),
+        ),
+      ),
+    );
+    final Rect row = tester.getRect(find.text('row'));
+    await present<void>(
+      tester,
+      nav,
+      const PagePresentation(),
+      child: const Screen(label: 'page'),
+      transition: RouteTransitions.blob(
+        origin: const Rect.fromLTWH(0, 500, 80, 80),
+      ),
+      settle: false,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(find.text('row')), isNot(row));
+  });
+
   testWidgets('any transition works on a presented surface', (tester) async {
     final nav = await pumpApp(tester);
     await present<void>(

@@ -254,7 +254,7 @@ class _TransitionReactionState extends State<TransitionReaction> {
       // route that isn't ours gives no such information: settle in place.
       final ReactionField? field = covering == null
           ? const ReactionField.settle()
-          : covering.transition.reaction;
+          : covering.coveringReaction;
       if (field != null) {
         final Rect? origin = covering?.transition.origin;
         final Offset center = rect?.center ?? page.center(Offset.zero);

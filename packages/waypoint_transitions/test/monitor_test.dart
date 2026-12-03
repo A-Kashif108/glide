@@ -192,6 +192,28 @@ void main() {
     expect(changes(events).single.cause, PopCause.code);
   });
 
+  testWidgets('a pop that only closes a local history entry is not a pop', (
+    tester,
+  ) async {
+    final nav = await pumpApp(tester);
+    final route = page<void>('/a');
+    nav.currentState!.push(route);
+    await tester.pumpAndSettle();
+    final events = record();
+    // What an open drawer or persistent bottom sheet does.
+    route.addLocalHistoryEntry(LocalHistoryEntry());
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(route.isActive, isTrue);
+    expect(changes(events), isEmpty);
+    expect(events.whereType<TransitionStarted>(), isEmpty);
+
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(changes(events).single.action, NavigationAction.pop);
+    expect(events.whereType<TransitionEnded>().single.completed, isTrue);
+  });
+
   testWidgets('pushReplacement reports the push and the removal', (
     tester,
   ) async {

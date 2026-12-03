@@ -292,7 +292,7 @@ void main() {
       'Side panel',
       'Popover',
       'Full-screen cover',
-      'Sheet with any transition',
+      'Sheet with another transition',
     ]) {
       await tester.scrollUntilVisible(
         find.text(item),
