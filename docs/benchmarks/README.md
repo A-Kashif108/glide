@@ -93,6 +93,19 @@ xcrun devicectl device copy from --device <id> --domain-type appDataContainer \
 
 **iOS 27 needs the UIScene lifecycle.** Without a scene manifest in `Info.plist`, iOS 27 stops the app at launch (`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`, SIGTRAP). That is probably what kept `flutter drive` waiting earlier (not retried since). The example app now declares Flutter's `FlutterSceneDelegate` in its scene manifest.
 
+### Router check (M2), moto g06 power, 2026-12-03
+
+The benchmark now drives the waypoint router (`DemoRoute`, `ProfileRoute` with an origin). To check the router adds no cost, the same subset (`BENCH_ONLY=slide,blob`) ran on the same phone, minutes apart, on the M1 go_router build and on the M2 router build:
+
+| Scenario | Build | Raster p90 | Raster p99 | Build p90 |
+|---|---|---|---|---|
+| slide | M1, go_router | 12.4 | 18.4 | 3.4 |
+| slide | M2, waypoint router | 13.1 | 19.7 | 3.0 |
+| blob | M1, go_router | 8.9 | 15.6 | 4.4 |
+| blob | M2, waypoint router | 9.0 | 16.1 | 3.8 |
+
+Within run-to-run noise: no router cost. Both are well above the 2026-12-02 `flutter drive` numbers for the same presets, so the difference comes from the measuring method (in-app synthetic swipes vs flutter_driver) or the phone's state that day, not the code. Compare runs only within one method and one session. (These two runs also used the reported 90 Hz for the budget; `benchmark_main.dart` now measures the real 60 Hz period, as `NavigationMonitor` does.)
+
 ### Fluid showcase (blob + reacting elements), moto g06 power
 
 `integration_test/fluid_perf_test.dart` opens and closes Send and Rewards three times each.

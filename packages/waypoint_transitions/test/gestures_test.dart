@@ -291,6 +291,46 @@ void main() {
     expect(scroll.offset, greaterThan(0)); // the rest of the drag scrolled
   });
 
+  testWidgets('nested navigators: the inner page takes the edge swipe; at '
+      'its root, the outer page does', (tester) async {
+    final nav = await pumpApp(tester);
+    final innerNav = GlobalKey<NavigatorState>();
+    final outer = TransitionPageRoute<void>(
+      transition: RouteTransitions.slide(),
+      builder: (_) => Navigator(
+        key: innerNav,
+        onGenerateRoute: (_) => TransitionPageRoute<void>(
+          builder: (_) => const Screen(label: 'inner 1'),
+        ),
+      ),
+    );
+    nav.currentState!.push(outer);
+    await tester.pumpAndSettle();
+    final inner = TransitionPageRoute<void>(
+      transition: RouteTransitions.slide(),
+      builder: (_) => const Screen(label: 'inner 2'),
+    );
+    innerNav.currentState!.push(inner);
+    await tester.pumpAndSettle();
+
+    Future<void> swipe() async {
+      await tester.timedDragFrom(
+        const Offset(5, 300),
+        const Offset(600, 0),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await swipe();
+    expect(inner.isActive, isFalse);
+    expect(outer.isActive, isTrue);
+    expect(find.text('inner 1'), findsOneWidget);
+    await swipe();
+    expect(outer.isActive, isFalse);
+    expect(find.text('home'), findsOneWidget);
+  }, variant: ios);
+
   testWidgets('drag to dismiss pops a modal', (tester) async {
     final nav = await pumpApp(tester);
     await pushB(

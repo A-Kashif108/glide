@@ -237,15 +237,37 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
     widget.callbacks.onEnd(0);
   }
 
+  /// Which detector has each pointer, so that with nested navigators (a
+  /// flow inside a page, a tab inside a shell) the innermost route that can
+  /// be dismissed gets the swipe. The outer detector sees the pointer
+  /// first, so the inner one takes it over.
+  static final Map<int, _BackGestureDetectorState> _owners = {};
+
+  int get _depth => (context as Element).depth;
+
   void _addPointer(
     PointerDownEvent event,
     Iterable<DragGestureRecognizer> recognizers,
   ) {
     if (!widget.callbacks.canStart()) return;
+    final _BackGestureDetectorState? owner = _owners[event.pointer];
+    if (owner != null && !identical(owner, this) && owner.mounted) {
+      if (owner._depth > _depth) return; // a deeper detector has it
+      owner._giveUp(event.pointer);
+    }
+    _owners[event.pointer] = this;
     for (final DragGestureRecognizer recognizer in recognizers) {
       recognizer.addPointer(event);
     }
   }
+
+  void _giveUp(int pointer) {
+    for (final DragGestureRecognizer recognizer in _recognizers) {
+      (recognizer as _Yielding).yieldPointer(pointer);
+    }
+  }
+
+  static void _forget(PointerEvent event) => _owners.remove(event.pointer);
 
   /// The first full-page gesture (no edge strip) for each scroll
   /// direction that would move content towards dismissal.
@@ -390,6 +412,8 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (PointerDownEvent e) => _addPointer(e, [recognizer]),
+            onPointerUp: _forget,
+            onPointerCancel: _forget,
           ),
         ),
       );
@@ -400,6 +424,8 @@ class _BackGestureDetectorState extends State<BackGestureDetector> {
       result = Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (PointerDownEvent e) => _addPointer(e, anywhere),
+        onPointerUp: _forget,
+        onPointerCancel: _forget,
         child: result,
       );
     }
@@ -519,10 +545,22 @@ class _DirectionGate {
   }
 }
 
-class _HorizontalRecognizer extends HorizontalDragGestureRecognizer {
+/// A recognizer that can step back from a pointer it was given.
+abstract interface class _Yielding {
+  void yieldPointer(int pointer);
+}
+
+class _HorizontalRecognizer extends HorizontalDragGestureRecognizer
+    implements _Yielding {
   _HorizontalRecognizer(this.gate, {super.debugOwner});
 
   final _DirectionGate gate;
+
+  @override
+  void yieldPointer(int pointer) {
+    gate.forget(pointer);
+    resolvePointer(pointer, GestureDisposition.rejected);
+  }
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -552,10 +590,17 @@ class _HorizontalRecognizer extends HorizontalDragGestureRecognizer {
   }
 }
 
-class _VerticalRecognizer extends VerticalDragGestureRecognizer {
+class _VerticalRecognizer extends VerticalDragGestureRecognizer
+    implements _Yielding {
   _VerticalRecognizer(this.gate, {super.debugOwner});
 
   final _DirectionGate gate;
+
+  @override
+  void yieldPointer(int pointer) {
+    gate.forget(pointer);
+    resolvePointer(pointer, GestureDisposition.rejected);
+  }
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

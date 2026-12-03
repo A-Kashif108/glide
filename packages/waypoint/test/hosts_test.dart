@@ -289,6 +289,24 @@ void main() {
     });
   });
 
+  testWidgets('switching back mid-switch still animates, then settles', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+    await tester.tap(find.byKey(const ValueKey('tab-Search')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byKey(const ValueKey('tab-Feed')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // The second switch is animating: both tabs on screen.
+    expect(find.text('feed 0'), findsOneWidget);
+    expect(find.text('search 0'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('feed 0'), findsOneWidget);
+    expect(find.text('search 0'), findsNothing);
+  });
+
   group('flows', () {
     testWidgets('steps stack inside the flow; complete closes it with a '
         'result', (tester) async {
@@ -346,6 +364,46 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
+
+    testWidgets(
+      'an iOS edge swipe closes one step, then the flow',
+      (tester) async {
+        await pumpShell(tester);
+        final results = watch(navOf(tester, 'feed 0').push(const SignUpFlow()));
+        await tester.pumpAndSettle();
+        final step = watch(navOf(tester, 'name step').push(const EmailStep()));
+        await tester.pumpAndSettle();
+
+        Future<void> swipe() async {
+          await tester.timedDragFrom(
+            const Offset(5, 300),
+            const Offset(600, 0),
+            const Duration(milliseconds: 500),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await swipe();
+        expect(find.text('name step'), findsOneWidget);
+        expect(step, [null]);
+        expect(results, isEmpty); // still in the flow
+        await swipe();
+        expect(find.text('feed 0'), findsOneWidget);
+        expect(results, [null]);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('closing a flow completes its steps\' pushes', (tester) async {
+      await pumpShell(tester);
+      navOf(tester, 'feed 0').push(const SignUpFlow());
+      await tester.pumpAndSettle();
+      final step = watch(navOf(tester, 'name step').push(const EmailStep()));
+      await tester.pumpAndSettle();
+      NavFlow.of(tester.element(find.text('email step'))).complete('done');
+      await tester.pumpAndSettle();
+      expect(step, [null]);
+    });
 
     testWidgets('a result of the wrong type is refused', (tester) async {
       await pumpShell(tester);

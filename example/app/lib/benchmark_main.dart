@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileMode, stderr;
 import 'dart:math' as math;
+import 'dart:ui' show FramePhase;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -172,7 +173,7 @@ Future<void> _scenario(String name, Future<void> Function() body) async {
       .where((t) => t.frameNumber >= first && t.frameNumber <= last)
       .toList();
   _timings.removeWhere((t) => t.frameNumber <= last);
-  final double budget = 1000 / _refreshRate();
+  final double budget = _budgetMs(frames);
   List<double> ms(Duration Function(FrameTiming) of) =>
       frames.map((t) => of(t).inMicroseconds / 1000).toList()..sort();
   final List<double> build = ms((t) => t.buildDuration);
@@ -191,6 +192,23 @@ Future<void> _scenario(String name, Future<void> Function() body) async {
     'missed_raster': raster.where((v) => v > budget).length,
   });
   _writeFile();
+}
+
+/// The display's real frame period, from vsync gaps between consecutive
+/// frames (lower quartile), as NavigationMonitor measures it: the reported
+/// refresh rate can be wrong (the Moto reports 90 Hz and runs at 60).
+double _budgetMs(List<FrameTiming> frames) {
+  final List<FrameTiming> sorted = [...frames]
+    ..sort((a, b) => a.frameNumber - b.frameNumber);
+  final List<int> gaps = [
+    for (int i = 1; i < sorted.length; i++)
+      if (sorted[i].frameNumber == sorted[i - 1].frameNumber + 1)
+        sorted[i].timestampInMicroseconds(FramePhase.vsyncStart) -
+            sorted[i - 1].timestampInMicroseconds(FramePhase.vsyncStart),
+  ]..removeWhere((gap) => gap < 4000);
+  if (gaps.length < 4) return 1000 / _refreshRate();
+  gaps.sort();
+  return gaps[gaps.length ~/ 4] / 1000;
 }
 
 double _percentile(List<double> sorted, double p) {
@@ -224,6 +242,7 @@ bool _started = false;
 
 void _out(String line) {
   _pending.add(line);
+  debugPrint(line); // Android: logcat
   try {
     stderr.writeln(line);
   } on Object {

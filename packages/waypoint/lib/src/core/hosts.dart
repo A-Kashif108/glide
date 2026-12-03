@@ -101,6 +101,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
   bool _initialised = false;
 
   late final AnimationController _switch = AnimationController(vsync: this);
+  int _switchRun = 0;
   CurvedAnimation? _curved;
 
   /// The open tab.
@@ -174,8 +175,10 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
     _curved?.dispose();
     _curved = CurvedAnimation(parent: _switch, curve: transition.curve);
     _switch.duration = transition.duration;
+    final int run = ++_switchRun;
     _switch.forward(from: 0).whenCompleteOrCancel(() {
-      if (mounted) setState(() => _leaving = null);
+      // A newer switch may have interrupted this one; it owns the state.
+      if (mounted && run == _switchRun) setState(() => _leaving = null);
     });
   }
 
