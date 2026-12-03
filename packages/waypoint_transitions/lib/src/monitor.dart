@@ -641,19 +641,20 @@ class _FrameMeter {
   final Set<_FrameWindow> _open = {};
   final List<_FrameWindow> _closed = [];
   bool _persistentAdded = false;
+  bool _timingsAdded = false;
   bool _enabled = false;
 
+  // Registration with the scheduler waits until a transition is measured:
+  // monitoring is usually switched on in `main`, before `runApp` has
+  // created the binding.
   set enabled(bool value) {
     if (value == _enabled) return;
     _enabled = value;
-    if (value) {
-      SchedulerBinding.instance.addTimingsCallback(_onTimings);
-      if (!_persistentAdded) {
-        _persistentAdded = true;
-        SchedulerBinding.instance.addPersistentFrameCallback(_onFrame);
+    if (!value) {
+      if (_timingsAdded) {
+        SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+        _timingsAdded = false;
       }
-    } else {
-      SchedulerBinding.instance.removeTimingsCallback(_onTimings);
       _open.clear();
       _closed.clear();
     }
@@ -661,7 +662,16 @@ class _FrameMeter {
 
   _FrameWindow open() {
     final _FrameWindow window = _FrameWindow();
-    if (_enabled) _open.add(window);
+    if (!_enabled) return window;
+    if (!_timingsAdded) {
+      _timingsAdded = true;
+      SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    }
+    if (!_persistentAdded) {
+      _persistentAdded = true;
+      SchedulerBinding.instance.addPersistentFrameCallback(_onFrame);
+    }
+    _open.add(window);
     return window;
   }
 

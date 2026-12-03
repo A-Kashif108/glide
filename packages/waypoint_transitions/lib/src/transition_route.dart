@@ -428,7 +428,9 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   void install() {
     super.install();
     PredictiveBackArbiter.instance.register(this);
-    animation!.addStatusListener(_monitorStatus);
+    // The controller, not `animation`: that is a proxy which reads as
+    // completed while the route is offstage for its measuring frame.
+    controller!.addStatusListener(_monitorStatus);
   }
 
   @override
@@ -636,8 +638,10 @@ class TransitionPageRoute<T> extends PageRoute<T> with RouteTransitionMixin<T> {
   final Color? _barrierColor;
   final String? _barrierLabel;
 
+  // Read on every frame: build the presentation's default once.
   @override
-  RouteTransition get transition => _transition ?? presentation.transition;
+  late final RouteTransition transition =
+      _transition ?? presentation.transition;
 
   @override
   final RoutePresentation presentation;
@@ -750,9 +754,22 @@ class _PageBasedTransitionRoute<T> extends PageRoute<T>
 
   TransitionPage<T> get _page => settings as TransitionPage<T>;
 
+  RoutePresentation? _defaultFor;
+  RouteTransition? _default;
+
+  // Read on every frame: build the presentation's default once per
+  // presentation (a router can update the page).
   @override
-  RouteTransition get transition =>
-      _page.transition ?? _page.presentation.transition;
+  RouteTransition get transition {
+    final TransitionPage<T> page = _page;
+    final RouteTransition? own = page.transition;
+    if (own != null) return own;
+    if (!identical(_defaultFor, page.presentation)) {
+      _defaultFor = page.presentation;
+      _default = page.presentation.transition;
+    }
+    return _default!;
+  }
 
   @override
   RoutePresentation get presentation => _page.presentation;

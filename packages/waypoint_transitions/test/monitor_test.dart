@@ -73,6 +73,21 @@ void main() {
     expect(ends.first.driver, TransitionDriver.curve);
   });
 
+  testWidgets('a push ends when its animation does, not on the measuring '
+      'frame', (tester) async {
+    // MaterialApp has a HeroController, which builds a new page offstage at
+    // full progress for one frame before it animates.
+    final nav = await pumpApp(tester);
+    final events = record();
+    nav.currentState!.push(page<void>('/a')); // 300ms slide
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(events.whereType<TransitionStarted>(), hasLength(1));
+    expect(events.whereType<TransitionEnded>(), isEmpty);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(events.whereType<TransitionEnded>().single.completed, isTrue);
+  });
+
   testWidgets('every event reads as one line', (tester) async {
     final nav = await pumpApp(tester);
     final events = record();

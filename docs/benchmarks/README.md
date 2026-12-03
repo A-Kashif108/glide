@@ -52,9 +52,46 @@ Each preset: 3 rounds of (push → programmatic pop, push → finger swipe-back)
 - **All the missed frames are the first frame of a push.** That is the frame that builds the 400-tile destination page, at 17–27 ms, which is at most one per push (6 pushes per preset). The transition itself doesn't cause them. Some presets kept that frame just under budget (around 12–13 ms) and others went over; the run doesn't explain why. Possible causes are noise or CPU frequency, so read the 0-vs-6 split with caution.
 - **Worth trying later:** spreading that first-frame build cost, for example by building the page one frame before the animation starts. This is a page-build problem rather than a transition one.
 
-### iPhone (iOS 27)
+### iPhone 16 Pro (iOS 27, 120 Hz), 2026-12-03
 
-Not run. The app installed, but `flutter drive` could not connect to it: the app sat on its launch screen and the VM service was never discovered. Likely cause: Flutter 3.35 tooling with iOS 27 (not yet confirmed).
+`flutter drive` can't drive iOS 27 with Flutter 3.35, so this run uses `lib/benchmark_main.dart`: the app drives itself (router pushes and pops, synthetic finger swipes at 120 Hz) and collects the engine's frame timings, with no test harness. Same scenarios as the Moto run: each preset, 3 rounds of (push → programmatic pop, push → finger swipe-back) onto the heavy page. Times in ms; budget 8.3 ms.
+
+```sh
+cd example/app
+flutter build ios --profile -t lib/benchmark_main.dart   # --dart-define=BENCH_ONLY=sheet,blob for a subset
+xcrun devicectl device install app --device <id> build/ios/iphoneos/Runner.app
+xcrun devicectl device process launch --device <id> --terminate-existing dev.example.exampleApp
+# when it's done (about 5 minutes):
+xcrun devicectl device copy from --device <id> --domain-type appDataContainer \
+  --domain-identifier dev.example.exampleApp --source tmp/bench.log --destination bench.log
+```
+
+| Preset | Frames | Build p90 | Build p99 | Raster p90 | Raster p99 | Missed (build) | Missed (raster) |
+|---|---|---|---|---|---|---|---|
+| fade | 516 | 1.1 | 7.8 | 2.8 | 8.8 | 5 | 11 |
+| slide | 520 | 1.0 | 7.1 | 1.7 | 6.2 | 5 | 0 |
+| slideUp | 517 | 1.0 | 8.7 | 1.5 | 4.5 | 6 | 3 |
+| parallax | 640 | 1.1 | 4.6 | 2.1 | 6.5 | 5 | 4 |
+| scale | 517 | 1.1 | 8.0 | 3.6 | 5.4 | 5 | 0 |
+| zoom | 519 | 1.4 | 8.6 | 2.6 | 5.0 | 6 | 0 |
+| fadeThrough | 520 | 0.9 | 8.5 | 2.4 | 5.7 | 6 | 1 |
+| sharedX | 517 | 1.0 | 8.8 | 1.2 | 2.4 | 6 | 0 |
+| sharedY | 518 | 0.9 | 8.2 | 1.2 | 2.6 | 3 | 0 |
+| sharedZ | 519 | 1.0 | 8.2 | 2.5 | 6.9 | 5 | 3 |
+| modal | 580 | 1.0 | 9.0 | 1.2 | 1.9 | 6 | 0 |
+| fadeScale | 518 | 1.3 | 8.8 | 2.7 | 6.0 | 6 | 0 |
+| staggered | 520 | 1.0 | 6.1 | 1.2 | 1.8 | 3 | 0 |
+| cube | 761 | 1.0 | 4.1 | 1.4 | 2.5 | 4 | 0 |
+| sheet (stacked, over the heavy grid; closed by code and by dragging the grid down) | 1055 | 1.0 | 4.6 | 2.4 | 7.5 | 1 | 8 |
+| blob (home tile → Profile, through go_router) | 868 | 1.5 | 4.0 | 1.5 | 4.5 | 1 | 1 |
+
+**Reading it:**
+- **During the animation every frame fits a 120 Hz budget.** Build p90 is at most 1.5 ms and raster p90 at most 3.6 ms.
+- **The missed build frames are again the first frame of a push,** building the 400-tile page at 10–11 ms: just over the 8.3 ms budget at 120 Hz (the Moto took 17–27 ms for the same frame at 60 Hz). Same open item as on the Moto.
+- **Raster misses come from first times.** fade ran first and holds the run's worst raster frame (43 ms), which is one-time GPU setup. In the sheet scenario, the misses are all in the first open, the first close and the first drag-close; every later sheet transition had none (the per-transition `[nav] frames` lines show it). The blob's 15 misses in an earlier run were caused by the benchmark leaving stacked sheets underneath; on its own it misses 1 frame in 868.
+- **The sheet's drag-to-dismiss hand-over works on the device:** the drag starts on the heavy grid, which is at its top, and the sheet closes (`pop ... by swipe` in the log).
+
+**iOS 27 needs the UIScene lifecycle.** Without a scene manifest in `Info.plist`, iOS 27 stops the app at launch (`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`, SIGTRAP). That, not the VM service, is what kept `flutter drive` waiting earlier. The example app now declares Flutter's `FlutterSceneDelegate` in its scene manifest.
 
 ### Fluid showcase (blob + reacting elements), moto g06 power
 

@@ -6,6 +6,8 @@ Navigation transitions for Flutter that work with any Navigator: plain `Navigato
 - **Every transition is interactive.** Edge swipe, full-page swipe, drag-to-dismiss and Android predictive back drive any transition, including ones you write yourself.
 - **Composable.** Combine presets with `+`, play them over part of the progress with `interval`, retime them, or put them on a spring.
 - **Respects reduced motion.** It falls back to a cross-fade when the platform asks for less motion.
+- **Sheets, dialogs and panels are routes.** They push, pop, return results and close with back like pages, and can be router pages.
+- **Observable.** One stream of events says where navigation went, why each route closed, and how each transition performed.
 
 > Status: pre-alpha (milestone 1). See [`docs/IDEATION.md`](../../docs/IDEATION.md).
 
@@ -132,8 +134,65 @@ RouteTransitions.slide()
 
 The defaults are platform-native: an edge swipe on iOS and macOS, nothing on other platforms. Android predictive back is on everywhere unless you pass `copyWith(predictiveBack: false)`. Predictive back also needs `android:enableOnBackInvokedCallback="true"` on the `<application>` in your `AndroidManifest.xml`.
 
+### Sheets, dialogs, side panels, popovers, covers
+
+A `RoutePresentation` decides what a route is on screen. Because they are routes, they go through push and pop like pages: they return typed results, close with the back button and predictive back, show up in navigation events, and can be declared as router pages, so a deep link can open a sheet.
+
+```dart
+final String? sort = await Navigator.of(context).push(
+  TransitionPageRoute<String>(
+    presentation: const SheetPresentation(),
+    builder: (context) => const SortOptions(), // Navigator.pop(context, 'Newest')
+  ),
+);
+
+// go_router: /profile/edit is a sheet over the profile page.
+GoRoute(
+  path: 'edit',
+  pageBuilder: (context, state) => TransitionPage<bool>(
+    key: state.pageKey,
+    presentation: const SheetPresentation(stacked: true),
+    child: const EditProfileSheet(),
+  ),
+);
+```
+
+| Presentation | What it is |
+|---|---|
+| `SheetPresentation` | Anchored to the bottom, sized to its content (or a fixed share of the screen), above the keyboard. Drag down or tap outside to close; pulling down on a list that is at the top closes it too. `stacked: true` shrinks the page behind, iOS style. |
+| `DialogPresentation` | Centred, grows in slightly while fading in. |
+| `SidePanelPresentation` | Full height at the start or end edge; swipe it back to close. |
+| `PopoverPresentation` | Attached to a widget (`anchor: TransitionOrigin.of(context)`), opening below or above it. |
+| `CoverPresentation` | Full screen, for flows you finish or cancel. |
+| `PagePresentation` | The default. |
+
+Each has a default transition and gesture, and any transition or gesture can replace them: they then act on the sheet or dialog rather than the whole screen. The content should bring its own `Material` if its widgets need one.
+
+### See where navigation goes
+
+```dart
+void main() {
+  NavigationMonitor.logToConsole();
+  runApp(const App());
+}
+```
+
+```
+[nav] push   /profile (ProfileScreen, blob) on root, over /
+[nav]   enter done /profile in 655ms (curve)
+[nav]   frames enter /profile: 79 frames, 1 over 8.3ms; first build 21.4ms, worst build 21.4ms, worst raster 4.2ms
+[nav] push   /profile/edit (EditProfileSheet, sheet, sheet (stacked)) on root, over /profile
+[nav] pop    /profile/edit (EditProfileSheet, sheet, sheet (stacked), by barrier) on root, back to /profile
+```
+
+`NavigationMonitor.listen` gives the same events as objects (`RouteChanged`, `TransitionStarted`, `TransitionEnded`, `TransitionFrames`) for analytics or crash-report breadcrumbs, and `NavigationMonitor.history` keeps the latest ones. Events describe routes (name, widget type, presentation, transition, navigator) and never carry their arguments.
+
+Routes of this package report themselves in every navigator. To include other routes (`MaterialPageRoute`, `showDialog`), add an observer to each navigator: `GoRouter(observers: [NavigationMonitor.observer()])`, and one per `StatefulShellBranch`. Give navigator keys a debug label (`GlobalKey(debugLabel: 'home-tab')`) to name them in events. Nothing is recorded until something listens; frame times are measured only when `measureFrames` is on (`logToConsole` turns it on).
+
 ## Known limits
 
-- A full-page swipe or drag-to-dismiss loses to a scrollable inside the page on the same axis.
+- A full-page swipe or drag-to-dismiss gives way to a scrollable inside the page on the same axis until it reaches its edge. Explicit `ClampingScrollPhysics` or `BouncingScrollPhysics` on that scrollable skip the hand-over's physics, so the scrollable isn't held still while the page is pulled.
+- Popover anchors are in global coordinates, so push popovers on a navigator that fills the screen.
+- No sheet detents (half / full snap points) yet.
 - A non-package route underneath only animates out if its result type is compatible with the incoming route's (Flutter's own check).
 - `fullscreenDialog: true` turns off the exit half, swipe gestures and predictive back for that route, matching Flutter's own routes.

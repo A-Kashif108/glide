@@ -66,20 +66,24 @@ M1 is done when the example app shows all of these and tests cover them:
 9. **Tests.**
    - Every preset has widget tests at progress 0, 0.5 and 1.
    - The interaction tests cover gesture complete/cancel and predictive back.
+10. **Presentations are routes** (added 2026-12-03). Sheets, dialogs, side panels, popovers and full-screen covers are pushed and popped like pages, so push and pop see them, they return typed results, close with back and predictive back, and can be declared as router pages (a deep link can open a sheet). Any transition and gesture works on any presentation, applied to the presented surface.
+11. **Navigation is observable** (added 2026-12-03). One event stream reports every push, pop, replace and removal, with the navigator it happened in, why a route was popped (code, swipe, predictive back, barrier tap), how long each transition took and, optionally, its frame times. Our routes report themselves in every navigator; one observer per navigator adds routes from elsewhere. It costs nothing while no one listens.
 
-### Status (2026-12-02, branch `m1-animation-engine`)
+### Status (2026-12-03, branch `m1-animation-engine`)
 
 | # | Criterion | Status |
 |---|---|---|
 | 1 | Works everywhere | **Done.** Tested with `Navigator.push`, the Pages API and go_router; the example app uses all three. |
 | 2 | Both pages animate | **Done**, including over a plain `MaterialPageRoute`. Limits: a *foreign* route underneath whose result type is incompatible with ours (e.g. `MaterialPageRoute<int>` under a `<String>` route) stays still, because Flutter's own hand-over checks the type; between our own routes it always works. A route with `fullscreenDialog: true` doesn't animate the page underneath and can't be swiped or predictive-backed (Flutter semantics). |
-| 3 | Any transition is interactive | **Done**, narrowed: a full-page swipe or drag-to-dismiss loses to a scrollable on the same axis. Handing the drag over when the scrollable reaches its edge (e.g. drag down a list that is already at the top) is not built yet. |
+| 3 | Any transition is interactive | **Done.** A full-page swipe or drag-to-dismiss gives way to a scrollable on the same axis until it reaches its edge, then the same drag moves the page (a list at the top closes its sheet; pushing the page back returns the drag to the list). Limit: a scrollable with explicit `ClampingScrollPhysics`/`BouncingScrollPhysics` isn't held still while the page is pulled. Checked on the iPhone: dragging a sheet's grid down closes the sheet. |
 | 4 | Predictive back | **Done in tests** (driven through the same engine messages Flutter's own tests use), including nested navigators. **Not yet checked on a physical Android 14+ device.** |
 | 5 | Pluggable timing | **Done**: curve or spring, finger velocity carried into the spring (tested: a fast release pops faster than a slow one from the same point), reversal mid-flight without a jump. Navigation that happens during a gesture (a push, or the route being removed) settles the page and releases the gesture state. |
 | 6 | Reduce motion | **Done.** |
 | 7 | Starter catalogue | **Done**: every Phase A preset, `+`, `interval`, and a custom cube transition in the example. |
-| 8 | Frame times measured | **Half done.** Low-end Android (moto g06 power) is measured: every animation frame is inside budget, and the only missed frames are the first frame of each push building the heavy page (`docs/benchmarks/`). **The iPhone run is blocked:** `flutter drive` can't attach on iOS 27. |
-| 9 | Tests | **Done**: 67 engine tests and 5 example-app tests. Every preset is checked at exactly 50% (pinned via predictive back) for both pages' position, scale and opacity, and pushed and popped end to end. Mid-transition frames of the main presets were also rendered to images and checked by eye. |
+| 8 | Frame times measured | **Done.** moto g06 power (60 Hz) and iPhone 16 Pro (120 Hz), in profile mode (`docs/benchmarks/`). On both, every animation frame fits the budget; the missed frames are the first frame of a push (building the heavy page) and first-time GPU setup. The iPhone run drives itself (`lib/benchmark_main.dart`) because `flutter drive` can't drive iOS 27 with Flutter 3.35. |
+| 9 | Tests | **Done**: 144 engine tests and 13 example-app tests. Every preset is checked at exactly 50% (pinned via predictive back) for both pages' position, scale and opacity, and pushed and popped end to end. Mid-transition frames of the main presets were also rendered to images and checked by eye. |
+| 10 | Presentations are routes | **Done**: sheet (fit or fixed height, keyboard-aware, stacked), dialog, side panel, popover, cover, each as `Route` and `Page`, tested for layout, barrier, results, gestures, hand-over and RTL. The example opens a sheet as a go_router page (`/profile/edit`) and a dialog from inside a feature. Not built: sheet detents. |
+| 11 | Navigation is observable | **Done**: `NavigationMonitor`, tested for push/pop/replace/remove, pop causes, cancelled gestures, foreign routes through the observer, nested navigator names and measuring-frame timing. On the iPhone it reported every transition with its frame times. The example app logs to the console and has a Navigation log screen. |
 
 ---
 
@@ -164,7 +168,46 @@ GoRoute(
 );
 ```
 
-Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, and `BackGesture.pinch`.
+```dart
+// Presentations: sheets, dialogs, side panels, popovers and covers are routes
+final String? sort = await Navigator.of(context).push(TransitionPageRoute<String>(
+  presentation: const SheetPresentation(stacked: true), // or DialogPresentation(), SidePanelPresentation(),
+  builder: (context) => const SortSheet(),               // PopoverPresentation(anchor: rect), CoverPresentation()
+));
+
+// ... and router pages: a deep link to /profile/edit opens the sheet
+GoRoute(
+  path: 'edit',
+  pageBuilder: (context, state) => TransitionPage<bool>(
+    key: state.pageKey,
+    name: state.uri.toString(),
+    presentation: const SheetPresentation(),
+    child: const EditProfileSheet(),
+  ),
+);
+
+// Observability
+NavigationMonitor.logToConsole();                    // [nav] push   /profile (ProfileScreen, blob) on root, over /
+NavigationMonitor.listen((event) => analytics.log(event));  // or crash-report breadcrumbs
+GoRouter(observers: [NavigationMonitor.observer()]);  // adds MaterialPageRoutes, showDialog, ...
+```
+
+**Presentations.** A `RoutePresentation` decides what a route is on screen: where its surface sits, its shape and background, its barrier, and its defaults (transition, gestures). They are `PageRoute`s with `opaque: false`, like Flutter's `CupertinoSheetRoute`: a page underneath can react through the normal hand-over (the stacked sheet shrinks it), and nothing underneath moves unless the presentation's transition asks. Defaults:
+
+| Presentation | Default motion | Default gesture | Barrier | Underneath |
+|---|---|---|---|---|
+| `PagePresentation` | as given | platform | none | covered |
+| `SheetPresentation` | slides up its own height, critically damped spring | drag down (hands over from a list at the top) | dimmed, tap closes | still, or shrinks back with `stacked: true` |
+| `DialogPresentation` | fades in from 90% | none | darker, tap closes | still |
+| `SidePanelPresentation` | slides in from its edge, spring | swipe back towards the edge | dimmed, tap closes | still |
+| `PopoverPresentation` | grows from the anchor's corner | none | clear, tap closes | still |
+| `CoverPresentation` | rises full screen | none (back and predictive back only) | none | covered |
+
+Menus and toasts stay outside the route stack: they don't take focus or a back press, so making them routes would be wrong.
+
+**Observability.** `NavigationMonitor` events (`RouteChanged`, `TransitionStarted`, `TransitionEnded`, `TransitionFrames`) hold descriptions only (name, widget type, presentation, transition, navigator, a stable route id), never route arguments, so they are safe to log or send. Each transition also appears as a span in the DevTools timeline. Frame reports match the engine's frame timings to the frames a transition drew, by frame number. The router (M2) will add its own events (redirects, guards, deep-link resolution) to the same stream.
+
+Not built yet: an app-wide default through `ThemeData.pageTransitionsTheme`, `BackGesture.pinch`, and sheet detents (snap points such as half and full height).
 
 ### Catalogue, phased
 
@@ -301,7 +344,7 @@ These are hypotheses to measure, not claims.
 | Milestone | Contents |
 |---|---|
 | M0 | Repo setup. **Done.** |
-| M1 | Animation engine (§2). **In progress:** code and tests done, Android benchmarks done; iPhone benchmarks and on-device predictive back pending. |
+| M1 | Animation engine (§2), plus presentations and observability. **Nearly done:** everything is built and tested, and benchmarked on both phones; Android predictive back still needs a check on the phone. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. |
 | M3 | Guards, deep links, lazy modules. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
