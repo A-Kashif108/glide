@@ -1,0 +1,265 @@
+part of '../core.dart';
+
+/// An ordered stack of routes shown by one Navigator: the app's root
+/// stack, a tab's, or a flow's.
+///
+/// Every way a route can leave completes its push's Future exactly once:
+/// popped with a value (by code, back button, swipe, predictive back or a
+/// barrier tap), replaced, removed, or torn down with its stack.
+class NavStack extends ChangeNotifier {
+  NavStack._(
+    this.controller, {
+    required this.label,
+    _Entry<Object?>? host,
+    this.bubblesPop = false,
+  }) : _host = host,
+       navigatorKey = GlobalKey<NavigatorState>(debugLabel: label);
+
+  /// The controller this stack belongs to.
+  final NavController controller;
+
+  /// Its name in logs and navigation events.
+  final String label;
+
+  /// The entry whose screen hosts this stack (a tab shell, a flow), or null
+  /// for the root stack.
+  final _Entry<Object?>? _host;
+
+  /// Whether popping its only route pops the [host] instead (flows: back
+  /// on the first step leaves the flow).
+  final bool bubblesPop;
+
+  /// The key of the Navigator showing this stack.
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  final List<_Entry<Object?>> _entries = [];
+  bool _disposed = false;
+
+  /// The stack this one is nested in.
+  NavStack? get parent => _host?.stack;
+
+  /// The routes, bottom first.
+  List<NavRoute<Object?>> get routes => [
+    for (final _Entry<Object?> e in _entries) e.route,
+  ];
+
+  _Entry<Object?>? get _top => _entries.isEmpty ? null : _entries.last;
+
+  /// Whether a pop would close a route of this stack.
+  bool get canPop => _entries.length > 1;
+
+  Future<R?> _push<R>(NavRoute<R> route, _PushOptions options) {
+    final _Entry<R> entry = route._createEntry(
+      this,
+      controller._registry._lookup(route),
+      options,
+    );
+    _entries.add(entry);
+    _changed();
+    return entry.result;
+  }
+
+  void _add<R>(NavRoute<R> route) {
+    _entries.add(
+      route._createEntry(
+        this,
+        controller._registry._lookup(route),
+        const _PushOptions(),
+      ),
+    );
+  }
+
+  /// Pops the top route with [result], animated like a back press. With
+  /// one route left, pops the host instead if [bubblesPop], and otherwise
+  /// does nothing.
+  void _pop(Object? result) {
+    if (_entries.length <= 1) {
+      if (bubblesPop && _host != null) _host.stack._popEntry(_host, result);
+      return;
+    }
+    _popEntry(_top!, result);
+  }
+
+  void _popEntry(_Entry<Object?> entry, Object? result) {
+    if (!_entries.contains(entry)) return;
+    entry.checkResult(result);
+    final NavigatorState? navigator = navigatorKey.currentState;
+    final ModalRoute<Object?>? flutterRoute = entry.flutterRoute;
+    if (identical(entry, _top) &&
+        navigator != null &&
+        navigator.mounted &&
+        flutterRoute != null &&
+        flutterRoute.isCurrent) {
+      // The Navigator's own pop: the same path as a back press, so the
+      // result arrives through the page's onPopInvoked, and the page then
+      // leaves through onDidRemovePage.
+      navigator.pop(result);
+      return;
+    }
+    // Not on top, or not on screen: drop it without an animation.
+    entry.complete(result);
+    _remove(entry);
+  }
+
+  Future<R?> _replace<R>(NavRoute<R> route, _PushOptions options) {
+    final _Entry<Object?>? old = _top;
+    final _Entry<R> entry = route._createEntry(
+      this,
+      controller._registry._lookup(route),
+      options,
+    );
+    if (old != null) {
+      _entries.removeLast();
+      old.dispose();
+    }
+    _entries.add(entry);
+    _changed();
+    return entry.result;
+  }
+
+  void _popUntil(bool Function(NavRoute<Object?> route) keep) {
+    int index = _entries.length - 1;
+    while (index > 0 && !keep(_entries[index].route)) {
+      index--;
+    }
+    if (index == _entries.length - 1) return;
+    final List<_Entry<Object?>> removed = _entries.sublist(index + 1);
+    _entries.removeRange(index + 1, _entries.length);
+    for (final _Entry<Object?> entry in removed) {
+      entry.dispose();
+    }
+    _changed();
+  }
+
+  void _remove(_Entry<Object?> entry) {
+    if (!_entries.remove(entry)) return;
+    entry.dispose();
+    _changed();
+  }
+
+  /// The Navigator removed a page: popped by anyone, or dropped after we
+  /// took it out of the list (then there is nothing left to do).
+  void _didRemovePage(Page<Object?> page) {
+    final Object? key = page.key;
+    for (final _Entry<Object?> entry in _entries) {
+      if (key == ValueKey<int>(entry.id)) {
+        _remove(entry);
+        return;
+      }
+    }
+  }
+
+  void _changed() {
+    if (_disposed) return;
+    // A Navigator can report a removal while it builds; rebuild after.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed) notifyListeners();
+      });
+    } else {
+      notifyListeners();
+    }
+    controller._stacksChanged();
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    for (final _Entry<Object?> entry in _entries) {
+      entry.dispose();
+    }
+    _entries.clear();
+    super.dispose();
+  }
+
+  @override
+  String toString() => 'NavStack($label: ${_entries.join(', ')})';
+}
+
+/// Shows a [NavStack] with a Navigator.
+class NavStackView extends StatefulWidget {
+  /// Shows [stack].
+  const NavStackView({required this.stack, super.key});
+
+  /// The stack to show.
+  final NavStack stack;
+
+  @override
+  State<NavStackView> createState() => _NavStackViewState();
+}
+
+class _NavStackViewState extends State<NavStackView> {
+  // Each Navigator needs its own; one can't be shared between Navigators.
+  final HeroController _heroes = HeroController();
+  late final NavigatorObserver _monitor = NavigationMonitor.observer();
+
+  @override
+  void dispose() {
+    _heroes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final NavStack stack = widget.stack;
+    return ListenableBuilder(
+      listenable: stack,
+      builder: (context, _) => HeroControllerScope(
+        controller: _heroes,
+        child: Navigator(
+          key: stack.navigatorKey,
+          pages: [
+            for (final _Entry<Object?> entry in stack._entries)
+              entry.page(context),
+          ],
+          onDidRemovePage: stack._didRemovePage,
+          observers: [_monitor],
+        ),
+      ),
+    );
+  }
+}
+
+/// Puts an entry's screen under its [Nav], and remembers the Flutter route
+/// showing it.
+class _EntryScope extends StatefulWidget implements MonitorDescribed {
+  const _EntryScope({required this.entry});
+
+  @override
+  String? get monitorWidget => entry.screenType;
+
+  final _Entry<Object?> entry;
+
+  @override
+  State<_EntryScope> createState() => _EntryScopeState();
+}
+
+class _EntryScopeState extends State<_EntryScope> {
+  // Built once: looking up the route makes this widget rebuild whenever the
+  // route's state changes (another route pushed or popped), and the screen
+  // must not rebuild with it.
+  late final Widget _child = NavScope(
+    nav: _StackNav(widget.entry.stack, widget.entry),
+    child: Builder(
+      builder: (context) {
+        final Widget screen = widget.entry.registration.build(
+          context,
+          widget.entry.route,
+        );
+        widget.entry.screenType ??= screen.runtimeType.toString();
+        return screen;
+      },
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.entry.flutterRoute = ModalRoute.of(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => _child;
+}

@@ -234,7 +234,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     Animation<double> secondaryAnimation,
   ) {
     final Widget content = buildContent(context);
-    _widgetType ??= content.runtimeType.toString();
+    _content ??= content;
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
@@ -514,7 +514,15 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   // ------------------------------------------------------------ monitoring
 
   NavigatorInfo? _monitorNavigator;
-  String? _widgetType;
+  Widget? _content;
+
+  /// The page's widget type for navigation events: what the content says
+  /// it shows, when it is a wrapper ([MonitorDescribed]).
+  String? get _widgetType => switch (_content) {
+    null => null,
+    final MonitorDescribed described => described.monitorWidget,
+    final Widget content => content.runtimeType.toString(),
+  };
   TransitionRun? _run;
   PopCause? _popCause;
   bool _barrierTouched = false;

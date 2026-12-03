@@ -495,6 +495,13 @@ abstract final class NavigationMonitor {
   }
 }
 
+/// A page's content that wraps the real screen (a router's scope widget,
+/// for example) and names it for navigation events.
+abstract interface class MonitorDescribed {
+  /// The type of the widget it shows, once known.
+  String? get monitorWidget;
+}
+
 /// How routes of this package describe themselves to the monitor.
 /// Internal to the package.
 abstract interface class MonitoredRoute {

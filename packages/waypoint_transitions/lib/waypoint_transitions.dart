@@ -16,6 +16,7 @@ library;
 export 'src/back_gesture.dart' show BackGesture;
 export 'src/monitor.dart'
     show
+        MonitorDescribed,
         NavigationAction,
         NavigationEvent,
         NavigationListener,

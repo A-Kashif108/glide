@@ -1,4 +1,29 @@
-/// Multi-module navigation for Flutter.
+/// Typed, multi-module navigation for Flutter, built on
+/// `waypoint_transitions`.
 ///
-/// The public API is not designed yet; see docs/IDEATION.md at the repo root.
+/// * [NavRoute]: a destination as a typed value, kept in a contract
+///   package.
+/// * [NavModule]: a feature's routes, registered with [NavRegistry].
+/// * [NavController]: the app's navigation; `MaterialApp.router(
+///   routerConfig: controller.routerConfig)`.
+/// * [Nav]: push and pop. `context.nav` in widgets; the controller
+///   elsewhere.
 library;
+
+export 'package:waypoint_transitions/waypoint_transitions.dart';
+
+export 'src/core.dart'
+    show
+        Nav,
+        NavContext,
+        NavController,
+        NavLevel,
+        NavModule,
+        NavPresentationBuilder,
+        NavRegistry,
+        NavRoute,
+        NavRouteBuilder,
+        NavScope,
+        NavStack,
+        NavStackView,
+        NavTransitionBuilder;
