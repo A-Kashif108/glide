@@ -115,6 +115,58 @@ void main() {
     expect(outer.isActive, isTrue);
   }, variant: android);
 
+  testWidgets('a hidden tab never takes the gesture', (tester) async {
+    // Two tab navigators, each with a page opened while its tab was shown;
+    // then one is hidden (offstage, tickers off), as tab shells do on a
+    // switch. Whichever registered first, the visible tab must take it.
+    for (final int visible in [0, 1]) {
+      final keys = [GlobalKey<NavigatorState>(), GlobalKey<NavigatorState>()];
+      Widget tabs({int? only}) => MaterialApp(
+        home: Stack(
+          children: [
+            for (int i = 0; i < 2; i++)
+              Offstage(
+                offstage: only != null && i != only,
+                child: TickerMode(
+                  enabled: only == null || i == only,
+                  child: Navigator(
+                    key: keys[i],
+                    onGenerateRoute: (_) => TransitionPageRoute<void>(
+                      builder: (_) => Screen(label: 'tab $i root'),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(tabs());
+      final pushed = [
+        for (int i = 0; i < 2; i++)
+          TransitionPageRoute<void>(
+            transition: RouteTransitions.slide(),
+            builder: (_) => Screen(label: 'tab $i page'),
+          ),
+      ];
+      for (int i = 0; i < 2; i++) {
+        keys[i].currentState!.push(pushed[i]);
+      }
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(tabs(only: visible));
+
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', 0.5);
+      await tester.pump();
+      expect(pushed[visible].animation!.value, closeTo(0.5, 0.001));
+      expect(pushed[1 - visible].animation!.value, 1);
+      await sendBackGesture(tester, 'commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(pushed[visible].isActive, isFalse, reason: 'visible $visible');
+      expect(pushed[1 - visible].isActive, isTrue, reason: 'visible $visible');
+      await tester.pumpWidget(const SizedBox());
+    }
+  }, variant: android);
+
   testWidgets('removing the route mid-gesture releases the gesture flag', (
     tester,
   ) async {

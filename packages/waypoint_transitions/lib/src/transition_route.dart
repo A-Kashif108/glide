@@ -404,7 +404,16 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   bool get acceptsPredictiveBack =>
-      transition.predictiveBack && _canStartGesture();
+      transition.predictiveBack && _canStartGesture() && _onScreen;
+
+  /// False inside a hidden tab: tab shells keep hidden tabs' navigators
+  /// alive but switch their tickers off. Without this, the system back
+  /// gesture could close a page in a tab the user can't see.
+  bool get _onScreen {
+    final BuildContext? context = subtreeContext;
+    if (context == null || !context.mounted) return false;
+    return TickerMode.getNotifier(context).value;
+  }
 
   @override
   int get navigatorDepth {
