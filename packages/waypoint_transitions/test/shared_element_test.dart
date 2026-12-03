@@ -92,6 +92,62 @@ void main() {
     expect(shown(tester, 'detail'), isTrue);
   });
 
+  for (final (String name, RouteTransition transition) in [
+    ('slide', RouteTransitions.slide()),
+    ('shared axis', RouteTransitions.sharedAxis(SharedAxis.horizontal)),
+  ]) {
+    testWidgets('push lands exactly where the element rests: $name', (
+      tester,
+    ) async {
+      final nav = await pumpApp(tester, home: page('home', smallRect));
+      // The new page moves as it arrives, and its element rises in.
+      nav.currentState!.push(
+        TransitionPageRoute<void>(
+          transition: transition,
+          builder: (_) => Screen(
+            label: 'detail',
+            child: Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: bigRect,
+                  child: const SharedElement(
+                    tag: 'a',
+                    child: Center(child: Text('detail element')),
+                  ).reactToTransitions(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      Rect? last;
+      for (int i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (flight().evaluate().isEmpty) {
+          if (last != null) break;
+          continue;
+        }
+        last = tester.getRect(flight());
+      }
+      await tester.pumpAndSettle();
+      final Rect rest = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('detail element'),
+              matching: find.byType(SharedElement),
+            )
+            .first,
+      );
+      expect(rest, bigRect);
+      // The flight's last frame is where the element then shows: no jump.
+      expect(last, isNotNull);
+      expect(
+        last!.topLeft - rest.topLeft,
+        offsetMoreOrLessEquals(Offset.zero, epsilon: 2),
+      );
+    });
+  }
+
   testWidgets('predictive back carries it: exact at 0, 0.5 and 1, and a '
       'cancel lands it home', (tester) async {
     final nav = await pumpApp(tester, home: page('home', smallRect));

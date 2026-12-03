@@ -469,9 +469,15 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   TickerFuture didPush() {
     if (SharedFlights.anyElements) {
       // Lay the new page out once, unseen, at full progress, so shared
-      // elements know where they land; fly from the next frame. (Hero does
-      // the same; this covers navigators without a HeroController.)
-      if (animation!.value == 0) offstage = true;
+      // elements know where they land; fly from the next frame. A
+      // navigator with a HeroController already does this for every push
+      // (and would undo ours: it decides from whether the animation reads
+      // 0, and going offstage makes it read 1), so only do it without one.
+      final NavigatorState? navigator = this.navigator;
+      final bool heroes =
+          navigator != null &&
+          HeroControllerScope.maybeOf(navigator.context) != null;
+      if (!heroes && animation!.value == 0) offstage = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (!isActive) return;
         offstage = false;
