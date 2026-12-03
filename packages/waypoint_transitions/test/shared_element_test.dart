@@ -283,10 +283,10 @@ void main() {
   ) async {
     final nav = await pumpApp(
       tester,
-      home: Screen(
+      home: const Screen(
         label: 'home',
         child: Column(
-          children: const [
+          children: [
             SharedElement(tag: 'a', child: Text('one')),
             SharedElement(tag: 'a', child: Text('two')),
           ],
