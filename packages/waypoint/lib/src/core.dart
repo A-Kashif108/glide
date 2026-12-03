@@ -15,3 +15,4 @@ part 'core/registry.dart';
 part 'core/stack.dart';
 part 'core/nav.dart';
 part 'core/controller.dart';
+part 'core/hosts.dart';

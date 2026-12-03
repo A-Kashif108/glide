@@ -74,7 +74,8 @@ class NavStack extends ChangeNotifier {
   /// does nothing.
   void _pop(Object? result) {
     if (_entries.length <= 1) {
-      if (bubblesPop && _host != null) _host.stack._popEntry(_host, result);
+      final _Entry<Object?>? host = _host;
+      if (bubblesPop && host != null) host.stack._popEntry(host, result);
       return;
     }
     _popEntry(_top!, result);

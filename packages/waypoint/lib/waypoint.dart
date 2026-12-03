@@ -17,6 +17,8 @@ export 'src/core.dart'
         Nav,
         NavContext,
         NavController,
+        NavFlow,
+        NavFlowState,
         NavLevel,
         NavModule,
         NavPresentationBuilder,
@@ -26,4 +28,7 @@ export 'src/core.dart'
         NavScope,
         NavStack,
         NavStackView,
+        NavTabs,
+        NavTabsState,
+        TabSelected,
         NavTransitionBuilder;

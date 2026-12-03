@@ -105,6 +105,24 @@ class NavRegistry {
     );
   }
 
+  /// Registers a flow: routes of type [T] open a [NavFlow] that starts at
+  /// [initial] and closes with the flow's result.
+  void addFlow<T extends NavRoute<Object?>>(
+    NavRoute<Object?> Function(T route) initial, {
+    RouteTransition? transition,
+    NavTransitionBuilder<T>? transitionFor,
+    RoutePresentation presentation = const PagePresentation(),
+    NavLevel? level,
+    String? name,
+  }) => add<T>(
+    (context, route) => NavFlow(initial: initial(route)),
+    transition: transition,
+    transitionFor: transitionFor,
+    presentation: presentation,
+    level: level,
+    name: name,
+  );
+
   /// Whether routes of [type] are registered.
   bool isRegistered(Type type) => _byType.containsKey(type);
 

@@ -382,6 +382,16 @@ abstract final class NavigationMonitor {
     });
   }
 
+  /// Describes [route] the way events do, for events sent with [report].
+  static RouteInfo describe(Route<dynamic> route) =>
+      MonitorHooks.infoOf(route)!;
+
+  /// Sends an event from outside this package, such as a router's tab
+  /// switches or redirects. [build] runs after the current frame; nothing
+  /// happens while no one listens.
+  static void report(NavigationEvent Function(DateTime time) build) =>
+      _emit(build);
+
   // --------------------------------------------------------------- internal
 
   static final List<(DateTime, NavigationEvent? Function(DateTime))> _pending =
