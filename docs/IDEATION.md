@@ -287,12 +287,48 @@ MaterialApp.router(routerConfig: nav.routerConfig);
 - **Without a context:** `NavController` is a `Nav` acting on the visible stack. **Tests:** `FakeNav` and `missingRoutes` in `package:waypoint/testing.dart`.
 - **Observability:** our routes report themselves; every router Navigator also gets a monitor observer (for `showDialog` and other foreign routes); tab switches are `TabSelected` events; stacks name their Navigators (`root`, `HomeRoute tab`, `SendMoneyFlow flow`).
 
-### M3 proposal
+### Built in M3 so far (2026-12-03)
 
-- **Lazy modules:** a module will list its route types (`Set<Type> get routes`) so the registry can map types to modules without running `register`; `register` and the module's `onEnter` then run on the first push of one of its routes. Modules that don't list their types stay eager.
-- **Guards:** async, at route, module or app level; allow, or redirect to another typed route. Reported as monitor events.
-- **Deep links:** URI → typed route through a per-route codec (`path`, `decode`, `encode`), plus a stack builder for the back stack behind it, through `Router`'s route information parser.
-- **State restoration** of stacks.
+```dart
+// Links: parsed only when one arrives; pushing never touches paths.
+routes.add<EditProfileRoute>((context, _) => const EditProfileSheet(),
+    presentation: const SheetPresentation(stacked: true),
+    link: RouteLink('/profile/edit',
+        decode: (_) => const EditProfileRoute(),
+        parent: (_) => const ProfileRoute()));      // the stack behind it
+
+// Guards: app, module, route; allow, block, redirect; may wait.
+class ProfileModule extends NavModule {
+  @override
+  List<NavGuard> get guards => [requireSignIn(session)];
+}
+NavController(..., refreshGuards: session);           // re-checked on sign-out
+
+// Lazy modules: register and set up on first use.
+class PaymentsModule extends NavModule {
+  @override
+  Set<Type> get routeTypes => const {SendMoneyFlow};
+  @override
+  FutureOr<void> onEnter() => openDatabase();         // awaited before the first screen
+  @override
+  void onExit() => closeDatabase();                   // after the last screen has animated away
+}
+
+// Tabs declared in registration, so a link can open one before it is built.
+routes.addTabs<ShellRoute>(tabs: (_) => const [HomeRoute(), GalleryRoute()],
+    builder: (context, route, tabs) => AppShell(tabs: tabs));
+```
+
+- **One admission path** for every push, replace and link step: lazy registration, module setup (`onEnter`, awaited), guards (app → module → route), then the stack. Synchronous when nothing waits, so plain pushes still show in the same frame. While something waits: a double tap opens once (both callers get the result); a disposed controller or a closed target stack gives null.
+- **Guards** can push their own routes and wait (sign in, then continue). Redirect loops fail naming the routes. `refreshGuards` re-checks open routes: a route no longer allowed closes with everything above it (pushes complete with null), and a redirect opens. Raw `Navigator.push` routes aren't guarded. `GuardDecided` events.
+- **Links** build the stack behind them through `parent` (a tab root opens that tab). Literal segments beat parameters. Every route in the chain passes its guards. A link replaces what is open, like go_router's `go`: closed routes' pushes complete with null, and `PopScope` isn't consulted. Unknown or malformed links (a throwing `decode`) go to `onUnknownLink` and never throw. A newer link wins over one still waiting. `LinkOpened` events name the matched pattern, never the link (which may carry tokens). `linkTo` encodes a route. Cold start (launch link) and warm (`pushRouteInformation`) arrive through `Router`; platforms that send the whole custom-scheme URI are handled.
+- **Lazy modules** list the route types others open (`routeTypes`); a module's private routes needn't be listed. `isRegistered` and `missingRoutes` count declared types. With 50 lazy modules, startup runs one `register` (the eager one): tested by count. A link registers the lazy modules when no registered link matches. `ModuleChanged` events.
+- **Example:** `session_api` (Session, `SignInRoute`, `requireSignIn`); profile is guarded; payments is lazy; links for every main screen on the `waypoint://example/...` scheme (Android intent filter, iOS URL type).
+
+### M3, still to do
+
+- **Check links on the phones:** Android cold and warm start (`adb shell am start -d waypoint://example/...`), iPhone (`devicectl ... --payload-url`, and whether `FlutterSceneDelegate` forwards URL opens while running).
+- **State restoration** of stacks (routes with a `RouteLink` can be restored through their codec; routes without one can't). Deferred to the end of M3, after links are checked on the phones.
 
 ### Transitions across modules (works today)
 
@@ -347,7 +383,7 @@ These are hypotheses to measure, not claims.
 | M0 | Repo setup. **Done.** |
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power (back key, predictive back, tabs, flow) and the iPhone 16 Pro (`lib/device_check_main.dart`: 20 scripted checks of edge swipes in tabs, sheets and flows, all passing; 3 frames over the 8.3 ms budget in 14 transitions). |
-| M3 | Guards, deep links, lazy modules. |
+| M3 | Guards, deep links, lazy modules, state restoration. **In progress:** guards, links and lazy modules built and tested; on-device link checks and restoration to do. |
 | M4 | Animation phases B and C, shared elements, shader add-on package. |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
 | Later | Web URL sync, pinch-to-close, optional code generator. |

@@ -101,6 +101,40 @@ expect(missingRoutes(createNav(), profileRoutes), isEmpty);
 
 Every route's push, pop and close cause, every tab switch, with its navigator (`root`, `HomeRoute tab`, `SendMoneyFlow flow`), go to `NavigationMonitor` (see waypoint_transitions). Pages are named by route type, never by their arguments.
 
-## Not yet (milestone 3)
+## Deep links
 
-Deep links (paths and codecs), guards, lazy modules, state restoration.
+```dart
+routes.add<EditProfileRoute>(
+  (context, _) => const EditProfileSheet(),
+  link: RouteLink(
+    '/profile/edit',
+    decode: (args) => const EditProfileRoute(),
+    parent: (_) => const ProfileRoute(),  // what back leads to
+  ),
+);
+```
+
+Links arrive from the platform through `routerConfig` (Android intents, iOS URL opens), or with `nav.openLink(uri)`. A link builds the stack behind it, opens tabs (declare them with `routes.addTabs`), passes every guard, and replaces what is open. Unknown or malformed links go to `onUnknownLink`. `nav.linkTo(route)` makes a link to share.
+
+## Guards
+
+```dart
+NavController(
+  modules: [...],
+  initial: const ShellRoute(),
+  guards: [(request) => request.route is AdminRoute && !isAdmin
+      ? const GuardResult.redirect(HomeRoute())
+      : const GuardResult.allow()],
+  refreshGuards: session,                  // re-check open routes when it changes
+);
+```
+
+Guards run at app, module (`NavModule.guards`) and route (`routes.add(guards:)`) level, before a route opens. They may wait, and may push their own routes first (sign in, then continue).
+
+## Lazy modules
+
+A module that lists the route types other features open (`routeTypes`) registers only when one is first pushed or linked, and its `onEnter` (awaited) and `onExit` (after its last screen has gone) bracket its use.
+
+## Not yet
+
+State restoration.
