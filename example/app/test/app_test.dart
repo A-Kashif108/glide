@@ -3,9 +3,11 @@ import 'package:example_app/main.dart';
 import 'package:example_app/routes.dart';
 import 'package:feature_home/feature_home.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payments_api/payments_api.dart';
 import 'package:profile_api/profile_api.dart';
+import 'package:session_api/session_api.dart';
 import 'package:waypoint/testing.dart';
 import 'package:waypoint/waypoint.dart';
 
@@ -232,9 +234,8 @@ void main() {
     expect(tester.getRect(find.text('Profile feature')).width, profileWidth);
   });
 
-  testWidgets('the profile feature opens its own dialog and gets a result', (
-    tester,
-  ) async {
+  testWidgets('signing out (a dialog route of the profile feature) closes '
+      'profile and asks to sign in', (tester) async {
     await openProfile(tester);
     await tester.scrollUntilVisible(find.text('Sign out'), 200);
     await tester.tap(find.text('Sign out'));
@@ -242,8 +243,76 @@ void main() {
     expect(find.text('Sign out?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out?'), findsNothing);
-    expect(find.text('Signed out'), findsOneWidget);
+    // The session changed; profile's guard no longer allows it.
+    expect(find.text('Profile feature'), findsNothing);
+    expect(find.text('Sign in as Ada'), findsOneWidget);
+    expect(nav.root.routes, [isA<ShellRoute>(), isA<SignInRoute>()]);
+  });
+
+  testWidgets('signed out, opening profile asks to sign in, then opens it', (
+    tester,
+  ) async {
+    nav = createNav(session: Session(signedIn: false));
+    await tester.pumpWidget(ExampleApp(nav: nav));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in as Ada'), findsOneWidget);
+    await tester.tap(find.text('Sign in as Ada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile feature'), findsOneWidget);
+    expect(nav.root.routes, [isA<ShellRoute>(), isA<ProfileRoute>()]);
+  });
+
+  testWidgets('links: /profile/edit builds profile underneath', (tester) async {
+    await pumpApp(tester);
+    await nav.openLink(Uri.parse('/profile/edit'));
+    await tester.pumpAndSettle();
+    expect(nav.root.routes, [
+      isA<ShellRoute>(),
+      isA<ProfileRoute>(),
+      isA<EditProfileRoute>(),
+    ]);
+    expect(find.text('Weekly summary email'), findsOneWidget);
+  });
+
+  testWidgets('links: a gallery demo opens in the gallery tab', (tester) async {
+    await pumpApp(tester);
+    await nav.openLink(Uri.parse('/gallery/demo?preset=zoom'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zoom · 1'), findsOneWidget);
+    expect(nav.visibleStack.routes, [isA<GalleryRoute>(), isA<DemoRoute>()]);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(
+      nav.linkTo(nav.visibleStack.routes.last),
+      startsWith('/gallery/demo?preset=zoom'),
+    );
+  });
+
+  testWidgets('links: Android delivers the whole custom-scheme URI', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'flutter/navigation',
+      const JSONMethodCodec().encodeMethodCall(
+        const MethodCall('pushRouteInformation', {
+          'location': 'waypoint://example/send',
+        }),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Send to'), findsOneWidget);
+  });
+
+  testWidgets('payments is lazy: registered on first use', (tester) async {
+    await pumpApp(tester);
+    final int before = nav.registry.registeredModules;
+    await tester.tap(find.text('Send money'));
+    await tester.pumpAndSettle();
+    expect(nav.registry.registeredModules, before + 1);
+    expect(find.text('Send to'), findsOneWidget);
   });
 
   testWidgets('the navigation log follows routes across navigators', (

@@ -62,6 +62,7 @@ class NavRegistry {
   NavRegistry._();
 
   final Map<Type, _Registration> _byType = {};
+  final List<_LinkPattern> _links = [];
   NavModule? _registering;
 
   /// Lazy modules not registered yet, by the route types they declare.
@@ -84,7 +85,10 @@ class NavRegistry {
     NavPresentationBuilder<T>? presentationFor,
     NavLevel? level,
     List<NavGuard> guards = const [],
+    RouteLink<T>? link,
     String? name,
+    List<NavRoute<Object?>> Function(T route)? tabsOf,
+    int initialTab = 0,
   }) {
     assert(
       transition == null || transitionFor == null,
@@ -102,9 +106,24 @@ class NavRegistry {
         'module.',
       );
     }
-    _byType[T] = _Registration(
+    final _ErasedLink? erased = link == null
+        ? null
+        : _ErasedLink(
+            pattern: link.pattern,
+            decode: link.decode,
+            encode: link.encode == null
+                ? null
+                : (route) => link.encode!(route as T),
+            parent: link.parent == null
+                ? null
+                : (route) => link.parent!(route as T),
+          );
+    final _Registration registration = _Registration(
       owner: _registering,
       guards: guards,
+      link: erased,
+      tabsOf: tabsOf == null ? null : (route) => tabsOf(route as T),
+      initialTab: initialTab,
       name: name ?? '$T',
       level: level,
       build: (context, route) => builder(context, route as T),
@@ -127,7 +146,40 @@ class NavRegistry {
           ? presentation
           : presentationFor(route as T, origin),
     );
+    _byType[T] = registration;
+    if (erased != null) _links.add(_LinkPattern(registration, erased));
   }
+
+  /// Registers a route whose screen holds tabs: [tabs] gives each tab's root
+  /// route, and [builder] builds the shell around the open tab
+  /// (`tabs.view`). Declared here rather than only in the widget so links
+  /// can open a tab before the screen is built.
+  void addTabs<T extends NavRoute<Object?>>({
+    required List<NavRoute<Object?>> Function(T route) tabs,
+    required Widget Function(BuildContext context, T route, NavTabsState tabs)
+    builder,
+    RouteTransition? switchTransition,
+    int initialIndex = 0,
+    bool backToInitial = true,
+    RouteTransition? transition,
+    RouteLink<T>? link,
+    List<NavGuard> guards = const [],
+    String? name,
+  }) => add<T>(
+    (context, route) => NavTabs(
+      tabs: tabs(route),
+      transition: switchTransition,
+      initialIndex: initialIndex,
+      backToInitial: backToInitial,
+      builder: (context, state) => builder(context, route, state),
+    ),
+    transition: transition,
+    link: link,
+    guards: guards,
+    name: name,
+    tabsOf: tabs,
+    initialTab: initialIndex,
+  );
 
   /// Registers a flow: routes of type [T] open a [NavFlow] that starts at
   /// [initial] and closes with the flow's result.
@@ -137,15 +189,27 @@ class NavRegistry {
     NavTransitionBuilder<T>? transitionFor,
     RoutePresentation presentation = const PagePresentation(),
     NavLevel? level,
+    RouteLink<T>? link,
+    List<NavGuard> guards = const [],
     String? name,
   }) => add<T>(
     (context, route) => NavFlow(initial: initial(route)),
+    link: link,
+    guards: guards,
     transition: transition,
     transitionFor: transitionFor,
     presentation: presentation,
     level: level,
     name: name,
   );
+
+  /// Registers every lazy module still waiting (to match a deep link
+  /// against all routes).
+  void _registerAll() {
+    for (final NavModule module in {..._pending.values}) {
+      _registerModule(module);
+    }
+  }
 
   /// Whether routes of [type] are registered, or declared by a lazy module
   /// that will register them on first use.
@@ -219,6 +283,9 @@ class _Registration {
   _Registration({
     required this.owner,
     required this.guards,
+    required this.link,
+    required this.tabsOf,
+    required this.initialTab,
     required this.name,
     required this.level,
     required this.build,
@@ -228,6 +295,9 @@ class _Registration {
 
   final NavModule? owner;
   final List<NavGuard> guards;
+  final _ErasedLink? link;
+  final List<NavRoute<Object?>> Function(NavRoute<Object?> route)? tabsOf;
+  final int initialTab;
   final String name;
 
   String get module => owner?.name ?? 'the app';

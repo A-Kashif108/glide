@@ -113,14 +113,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
   RouteTransition get _transition =>
       widget.transition ?? RouteTransitions.fadeThrough();
 
-  NavStack _stack(int i) => _host.children.putIfAbsent(i, () {
-    final NavRoute<Object?> root = widget.tabs[i];
-    return NavStack._(
-      _host.stack.controller,
-      label: '${_host.stack.controller._registry._lookup(root).name} tab',
-      host: _host,
-    ).._add(root);
-  });
+  NavStack _stack(int i) => _host.tabStack(i, widget.tabs[i]);
 
   @override
   void didChangeDependencies() {
@@ -128,6 +121,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
     if (_initialised) return;
     _initialised = true;
     _host = _hostEntry(context, 'NavTabs');
+    _host.tabs = this;
     // The host entry outlives this state (a rebuilt shell keeps its tabs).
     final NavStack? active = _host.activeChild;
     _index = active == null
@@ -184,6 +178,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    if (identical(_host.tabs, this)) _host.tabs = null;
     _curved?.dispose();
     _switch.dispose();
     super.dispose();

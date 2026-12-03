@@ -13,3 +13,4 @@ dependencies:
     sdk: flutter
   waypoint:
   profile_api:
+  session_api:

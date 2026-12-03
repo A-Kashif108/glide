@@ -2,6 +2,7 @@ import 'package:feature_home/feature_home.dart';
 import 'package:feature_payments/feature_payments.dart';
 import 'package:feature_profile/feature_profile.dart';
 import 'package:flutter/material.dart';
+import 'package:session_api/session_api.dart';
 import 'package:waypoint/waypoint.dart';
 
 import 'routes.dart';
@@ -16,10 +17,22 @@ void main() {
 
 /// The app's navigation: the shell's routes plus every feature's module.
 /// The only place that knows all the features.
-NavController createNav() => NavController(
-  modules: const [AppModule(), HomeModule(), ProfileModule(), PaymentsModule()],
-  initial: const ShellRoute(),
-);
+///
+/// Guards are re-checked when [session] changes: signing out closes the
+/// profile. Links that no route takes are ignored (and logged).
+NavController createNav({Session? session}) {
+  final Session signIn = session ?? Session();
+  return NavController(
+    modules: [
+      AppModule(signIn),
+      const HomeModule(),
+      ProfileModule(signIn),
+      const PaymentsModule(),
+    ],
+    initial: const ShellRoute(),
+    refreshGuards: signIn,
+  );
+}
 
 /// App shell that composes the feature modules.
 class ExampleApp extends StatefulWidget {

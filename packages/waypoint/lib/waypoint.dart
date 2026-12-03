@@ -17,6 +17,9 @@ export 'src/core.dart'
         GuardDecided,
         GuardRequest,
         GuardResult,
+        LinkArgs,
+        LinkOpened,
+        ModuleChanged,
         Nav,
         NavContext,
         NavController,
@@ -35,4 +38,5 @@ export 'src/core.dart'
         NavTabs,
         NavTabsState,
         TabSelected,
-        NavTransitionBuilder;
+        NavTransitionBuilder,
+        RouteLink;

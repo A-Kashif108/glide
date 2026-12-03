@@ -14,6 +14,7 @@ workspace:
   - example/features/payments
   - example/apis/profile_api
   - example/apis/payments_api
+  - example/apis/session_api
   - example/go_router_app
 
 dev_dependencies:

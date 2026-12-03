@@ -82,6 +82,37 @@ class GuardDecided extends NavigationEvent {
       '${fromLink ? ' (link)' : ''}${recheck ? ' (re-check)' : ''}';
 }
 
+/// A module was set up (its first route is opening) or torn down (its
+/// last screen is gone).
+class ModuleChanged extends NavigationEvent {
+  /// Creates the event.
+  const ModuleChanged({
+    required super.time,
+    required super.route,
+    required this.module,
+    required this.entered,
+  });
+
+  /// The module's name.
+  final String module;
+
+  /// True when set up, false when torn down.
+  final bool entered;
+
+  @override
+  String describe() => 'module $module ${entered ? 'entered' : 'exited'}';
+}
+
+void _reportModule(NavModule module, {required bool entered}) =>
+    NavigationMonitor.report(
+      (time) => ModuleChanged(
+        time: time,
+        route: RouteInfo(id: 0, name: module.name, kind: 'module'),
+        module: module.name,
+        entered: entered,
+      ),
+    );
+
 const int _maxRedirects = 8;
 
 /// Chains [next] after [value], synchronously when [value] is.
@@ -101,12 +132,11 @@ extension _Admission on NavController {
     List<String> redirects = const [],
   }) {
     final _Registration registration = _registry._lookup(route);
-    final FutureOr<GuardResult> decision = _then<void, GuardResult>(
-      _enter(registration.owner),
-      (_) => _check(
-        registration,
-        GuardRequest._(route, _StackNav(stack, null), fromLink, false),
-      ),
+    final FutureOr<GuardResult> decision = _decide(
+      stack,
+      route,
+      registration,
+      fromLink: fromLink,
     );
 
     Future<R?> apply(GuardResult result) {
@@ -155,6 +185,20 @@ extension _Admission on NavController {
     return result;
   }
 
+  /// Module setup, then guards: whether [route] may open on [stack].
+  FutureOr<GuardResult> _decide(
+    NavStack stack,
+    NavRoute<Object?> route,
+    _Registration registration, {
+    required bool fromLink,
+  }) => _then<void, GuardResult>(
+    _enter(registration.owner),
+    (_) => _check(
+      registration,
+      GuardRequest._(route, _StackNav(stack, null), fromLink, false),
+    ),
+  );
+
   /// The stack a route opens on, pushed from [from].
   NavStack _stackFor(NavStack from, NavRoute<Object?> route, Rect? origin) =>
       _registry._lookup(route).levelFor(route, origin) == NavLevel.root
@@ -187,6 +231,7 @@ extension _Admission on NavController {
     if (module == null || _entered.contains(module)) return null;
     final Future<void>? running = _entering[module];
     if (running != null) return running;
+    _reportModule(module, entered: true);
     final FutureOr<void> setup = module.onEnter();
     if (setup is Future<void>) {
       final Future<void> done = setup.then((_) {

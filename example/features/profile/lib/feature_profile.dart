@@ -4,13 +4,21 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:profile_api/profile_api.dart';
+import 'package:session_api/session_api.dart';
 import 'package:waypoint/waypoint.dart';
 
 /// Registers the profile routes: everything in `profile_api`, plus routes
 /// private to this feature.
 class ProfileModule extends NavModule {
-  /// Creates the module.
-  const ProfileModule();
+  /// Creates the module. Its screens need a signed-in [session].
+  const ProfileModule(this.session);
+
+  /// Who is signed in.
+  final Session session;
+
+  /// Every profile screen needs a signed-in user.
+  @override
+  List<NavGuard> get guards => [requireSignIn(session)];
 
   @override
   void register(NavRegistry routes) {
@@ -18,8 +26,9 @@ class ProfileModule extends NavModule {
       // Above the tabs. Grows out of whatever was tapped to open it, if the
       // push said (`origin:`), else slides in.
       ..add<ProfileRoute>(
-        (context, _) => const ProfileScreen(),
+        (context, _) => ProfileScreen(session: session),
         level: NavLevel.root,
+        link: RouteLink('/profile', decode: (_) => const ProfileRoute()),
         transitionFor: (context, route, origin) => origin == null
             ? RouteTransitions.sharedAxis(
                 SharedAxis.horizontal,
@@ -34,6 +43,11 @@ class ProfileModule extends NavModule {
       ..add<EditProfileRoute>(
         (context, _) => const EditProfileSheet(),
         presentation: const SheetPresentation(stacked: true),
+        link: RouteLink(
+          '/profile/edit',
+          decode: (_) => const EditProfileRoute(),
+          parent: (_) => const ProfileRoute(),
+        ),
       )
       ..add<_SignOutRoute>(
         (context, _) => const _SignOutDialog(),
@@ -52,14 +66,15 @@ class _SignOutRoute extends NavRoute<bool> {
 /// arrives, however the app shell chose to open it.
 class ProfileScreen extends StatelessWidget {
   /// Creates the profile screen.
-  const ProfileScreen({super.key});
+  const ProfileScreen({required this.session, super.key});
+
+  /// Who is signed in; signing out closes this screen (its guard is
+  /// re-checked).
+  final Session session;
 
   Future<void> _signOut(BuildContext context) async {
     final bool? confirmed = await context.nav.push(const _SignOutRoute());
-    if (!context.mounted || confirmed == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(confirmed ? 'Signed out' : 'Stayed signed in')),
-    );
+    if (confirmed == true) session.signOut();
   }
 
   Future<void> _edit(BuildContext context) async {

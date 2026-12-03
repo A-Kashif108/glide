@@ -17,3 +17,4 @@ part 'core/nav.dart';
 part 'core/controller.dart';
 part 'core/hosts.dart';
 part 'core/admission.dart';
+part 'core/links.dart';

@@ -100,6 +100,21 @@ class _Entry<R> {
   /// The nested stack the user is looking at, if any.
   NavStack? activeChild;
 
+  /// The live tabs in this entry's screen, once built.
+  NavTabsState? tabs;
+
+  /// Tab [index]'s stack, created on first use with [root] at its bottom.
+  /// Shared by [NavTabs] and links, so both see the same stacks.
+  NavStack tabStack(int index, NavRoute<Object?> root) =>
+      children.putIfAbsent(index, () {
+        final NavController controller = stack.controller;
+        return NavStack._(
+          controller,
+          label: '${controller._registry._lookup(root).name} tab',
+          host: this,
+        ).._add(root);
+      });
+
   Page<R>? _page;
 
   /// Built once and reused, so pushing or popping other routes never

@@ -1,14 +1,31 @@
 /// Payments feature module: the send-money flow.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:payments_api/payments_api.dart';
 import 'package:waypoint/waypoint.dart';
 
 /// Registers the payments routes.
+///
+/// Lazy: it lists the routes other features open, so it registers and sets
+/// up only when the send-money flow first opens.
 class PaymentsModule extends NavModule {
   /// Creates the module.
   const PaymentsModule();
+
+  @override
+  Set<Type> get routeTypes => const {SendMoneyFlow};
+
+  @override
+  FutureOr<void> onEnter() {
+    // Where a real module would open its database or DI scope.
+    debugPrint('[payments] set up');
+  }
+
+  @override
+  void onExit() => debugPrint('[payments] torn down');
 
   @override
   void register(NavRegistry routes) {
@@ -18,6 +35,7 @@ class PaymentsModule extends NavModule {
       ..addFlow<SendMoneyFlow>(
         (_) => const _RecipientStep(),
         presentation: const CoverPresentation(),
+        link: RouteLink('/send', decode: (_) => const SendMoneyFlow()),
       )
       // Steps are routes private to this feature.
       ..add<_RecipientStep>((context, _) => const _Recipients())

@@ -20,7 +20,10 @@ class HomeModule extends NavModule {
 
   @override
   void register(NavRegistry routes) {
-    routes.add<HomeRoute>((context, _) => const HomeScreen());
+    routes.add<HomeRoute>(
+      (context, _) => const HomeScreen(),
+      link: RouteLink('/home', decode: (_) => const HomeRoute()),
+    );
   }
 }
 

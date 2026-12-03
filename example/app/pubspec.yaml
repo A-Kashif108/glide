@@ -18,6 +18,7 @@ dependencies:
   feature_payments:
   profile_api:
   payments_api:
+  session_api:
 
 dev_dependencies:
   flutter_driver:

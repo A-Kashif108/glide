@@ -1,0 +1,14 @@
+name: session_api
+description: "Contract for signing in - the session and the sign-in route. The app provides both."
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:

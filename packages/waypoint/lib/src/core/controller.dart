@@ -20,8 +20,10 @@ class NavController implements Nav {
     required NavRoute<Object?> initial,
     List<NavGuard> guards = const [],
     Listenable? refreshGuards,
+    NavRoute<Object?>? Function(Uri link)? onUnknownLink,
   }) : _guards = guards,
-       _refresh = refreshGuards {
+       _refresh = refreshGuards,
+       _onUnknownLink = onUnknownLink {
     for (final NavModule module in modules) {
       _registry._addModule(module);
     }
@@ -31,6 +33,20 @@ class NavController implements Nav {
 
   final List<NavGuard> _guards;
   final Listenable? _refresh;
+  final NavRoute<Object?>? Function(Uri link)? _onUnknownLink;
+  int _linkRun = 0;
+
+  /// Opens a deep link: the routes it names, with their parents beneath
+  /// (see [RouteLink.parent]), replacing what is open, like go_router's
+  /// `go`. Each route passes the guards. A link no route takes (or one
+  /// whose decode throws) opens `onUnknownLink`'s route, if any.
+  ///
+  /// Links from the platform (Android intents, iOS URL opens) arrive here
+  /// through [routerConfig].
+  Future<void> openLink(Uri link) => _openLink(link);
+
+  /// A link to [route] (for sharing), from its [RouteLink].
+  String linkTo(NavRoute<Object?> route) => _linkTo(route);
 
   /// Pending admissions (waiting on setup or guards), by stack and route.
   final Map<Object, Future<Object?>> _admitting = {};
@@ -54,7 +70,10 @@ class NavController implements Nav {
       return;
     }
     _shown.remove(module);
-    if (_entered.remove(module)) module.onExit();
+    if (_entered.remove(module)) {
+      module.onExit();
+      _reportModule(module, entered: false);
+    }
   }
 
   /// Runs the guards again for every route open, bottom of each stack
@@ -123,6 +142,14 @@ class NavController implements Nav {
 
   /// Pass to `MaterialApp.router` (or any `WidgetsApp.router`).
   late final RouterConfig<Object> routerConfig = RouterConfig<Object>(
+    routeInformationProvider: PlatformRouteInformationProvider(
+      initialRouteInformation: RouteInformation(
+        uri: Uri.parse(
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+        ),
+      ),
+    ),
+    routeInformationParser: const _LinkParser(),
     routerDelegate: _delegate,
     backButtonDispatcher: RootBackButtonDispatcher(),
   );
@@ -221,8 +248,38 @@ class _NavRouterDelegate extends RouterDelegate<Object> with ChangeNotifier {
   @override
   Future<bool> popRoute() => controller._handleBack();
 
-  // Deep links arrive in milestone 3.
+  /// The link the app was launched with. Plain `/` (no link) leaves the
+  /// initial route alone.
   @override
-  Future<void> setNewRoutePath(Object configuration) =>
-      SynchronousFuture<void>(null);
+  Future<void> setInitialRoutePath(Object configuration) {
+    final Uri uri = configuration as Uri;
+    if (uri.pathSegments.every((s) => s.isEmpty) && !uri.hasQuery) {
+      return SynchronousFuture<void>(null);
+    }
+    return setNewRoutePath(configuration);
+  }
+
+  /// A link while running.
+  @override
+  Future<void> setNewRoutePath(Object configuration) {
+    controller.openLink(configuration as Uri).ignore();
+    return SynchronousFuture<void>(null);
+  }
+}
+
+/// Route information to a link. Platforms differ in what they send (a
+/// path, or the whole custom-scheme URI); only the path and query matter.
+class _LinkParser extends RouteInformationParser<Object> {
+  const _LinkParser();
+
+  @override
+  Future<Object> parseRouteInformation(RouteInformation routeInformation) {
+    final Uri uri = routeInformation.uri;
+    return SynchronousFuture<Object>(
+      Uri(
+        path: uri.path.isEmpty ? '/' : uri.path,
+        query: uri.hasQuery ? uri.query : null,
+      ),
+    );
+  }
 }
