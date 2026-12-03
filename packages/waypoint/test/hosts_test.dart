@@ -2,6 +2,7 @@
 // ignore_for_file: unawaited_futures
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waypoint/waypoint.dart';
 
@@ -190,6 +191,46 @@ void main() {
       expect(find.text('feed 0'), findsOneWidget); // back to the first tab
       expect(await nav.maybePop(), isFalse); // and then the system's
     });
+
+    testWidgets(
+      'Android keeps sending back while back would switch tabs',
+      (tester) async {
+        // What the app tells Android: whether it wants back presses at all.
+        final List<bool> handlesBack = [];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (MethodCall call) async {
+            if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+              handlesBack.add(call.arguments as bool);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        // The app only tells Android while it is in the foreground.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await pumpShell(tester);
+        await goTab(tester, 'Search');
+        navOf(tester, 'search 0').push(const DetailRoute(1));
+        await tester.pumpAndSettle();
+        navOf(tester, 'detail 1').pop();
+        await tester.pumpAndSettle();
+        // At the root of the second tab: back should still come to the app,
+        // to return to the first tab.
+        expect(handlesBack.last, isTrue);
+        await goTab(tester, 'Feed');
+        await tester.pumpAndSettle();
+        expect(handlesBack.last, isFalse); // first tab's root: the system's
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
 
     testWidgets(
       'predictive back closes the open tab\'s page only',

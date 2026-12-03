@@ -161,6 +161,14 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
       _leaving = animate ? from : null;
       _host.activeChild = target;
     });
+    // The answer to "can the app handle back?" may have changed with the
+    // tab: re-ask, after the frame, from the open tab's view of things.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      NavigationNotification(
+        canHandlePop: _backSwitchesTab || target.canPop,
+      ).dispatch(context);
+    });
     _host.stack.controller._stacksChanged();
     if (!animate) return;
     _curved?.dispose();
@@ -219,15 +227,30 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
     );
   }
 
+  /// Whether back should switch to the first tab rather than leave.
+  bool get _backSwitchesTab =>
+      widget.backToInitial && _index != widget.initialIndex;
+
   @override
   Widget build(BuildContext context) {
-    final bool atInitial = _index == widget.initialIndex;
     return PopScope<Object?>(
-      canPop: !widget.backToInitial || atInitial,
+      canPop: !_backSwitchesTab,
       onPopInvokedWithResult: (bool didPop, Object? _) {
-        if (!didPop && !atInitial) select(widget.initialIndex);
+        if (!didPop && _backSwitchesTab) select(widget.initialIndex);
       },
-      child: widget.builder(context, this),
+      // Android only sends back presses while the app says it can handle
+      // them, which Navigators work out from notifications. A tab's
+      // Navigator at its root says no, and the Navigator around the tabs
+      // passes that on even though the PopScope above will switch tabs.
+      // Say yes for it while back would switch tabs.
+      child: NotificationListener<NavigationNotification>(
+        onNotification: (NavigationNotification notification) {
+          if (notification.canHandlePop || !_backSwitchesTab) return false;
+          const NavigationNotification(canHandlePop: true).dispatch(context);
+          return true;
+        },
+        child: widget.builder(context, this),
+      ),
     );
   }
 }
