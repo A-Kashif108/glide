@@ -1,0 +1,14 @@
+name: payments_api
+description: Contract for the payments feature - its routes, nothing else. Other features depend on this, never on feature_payments.
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:

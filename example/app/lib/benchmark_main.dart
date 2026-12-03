@@ -22,12 +22,15 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:go_router/go_router.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+
+import 'package:profile_api/profile_api.dart';
+import 'package:waypoint/waypoint.dart';
 
 import 'gallery/catalog.dart';
+import 'gallery/demo_options.dart';
 import 'heavy/heavy_screen.dart';
 import 'main.dart';
+import 'routes.dart';
 
 const int rounds = 3;
 
@@ -43,7 +46,7 @@ void main() {
   NavigationMonitor.logToConsole(printer: _out);
   _log({'event': 'launched'});
   _writeFile();
-  runApp(const ExampleApp());
+  runApp(ExampleApp(nav: _nav));
   SchedulerBinding.instance.addPostFrameCallback((_) {
     // Let the first screen settle before measuring anything.
     Timer(const Duration(seconds: 2), () => unawaited(_run()));
@@ -51,11 +54,11 @@ void main() {
 }
 
 final List<FrameTiming> _timings = [];
+final NavController _nav = createNav();
 
 Future<void> _run() async {
   SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
   final NavigatorState root = _rootNavigator();
-  final GoRouter router = GoRouter.of(root.context);
   final Size size = root.context.size!;
 
   _log({
@@ -66,21 +69,20 @@ Future<void> _run() async {
 
   for (final CatalogEntry entry in catalog) {
     if (!_wanted(entry.id)) continue;
-    final String demo = Uri(
-      path: '/gallery/demo',
-      queryParameters: {
-        'preset': entry.id,
-        'heavy': '1',
-        'gesture': 'anywhere',
-      },
-    ).toString();
+    final DemoRoute demo = DemoRoute(
+      DemoOptions(
+        preset: entry.id,
+        heavy: true,
+        gesture: GestureChoice.anywhere,
+      ),
+    );
     await _scenario(entry.id, () async {
       for (int i = 0; i < rounds; i++) {
-        unawaited(router.push<void>(demo));
+        unawaited(_nav.push(demo));
         await _wait(1200);
-        router.pop();
+        _nav.pop();
         await _wait(1000);
-        unawaited(router.push<void>(demo));
+        unawaited(_nav.push(demo));
         await _wait(1200);
         await _swipe(
           Offset(size.width * 0.2, size.height / 2),
@@ -128,20 +130,20 @@ Future<void> _run() async {
     });
   }
 
-  // The blob from the home tile into Profile, through go_router.
+  // The blob from the home tile into Profile, through the router.
   // Leave nothing from earlier scenarios underneath.
   root.popUntil((route) => route.settings.name != 'bench-sheet');
   await _wait(800);
 
   if (_wanted('blob')) {
     await _scenario('blob', () async {
-      router.go('/');
+      _nav.popUntil((_) => false);
       await _wait(800);
       for (int i = 0; i < rounds * 2; i++) {
         unawaited(
-          router.push<void>(
-            '/profile',
-            extra: Rect.fromLTWH(
+          _nav.push(
+            const ProfileRoute(),
+            origin: Rect.fromLTWH(
               20,
               size.height * 0.35,
               size.width / 2 - 26,
@@ -150,7 +152,7 @@ Future<void> _run() async {
           ),
         );
         await _wait(1200);
-        router.pop();
+        _nav.pop();
         await _wait(1000);
       }
     });

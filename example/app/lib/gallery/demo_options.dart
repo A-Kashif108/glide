@@ -5,8 +5,8 @@ import 'catalog.dart';
 
 /// How the gallery navigates to the demo page.
 enum PushMode {
-  /// go_router `context.push`, with a TransitionPage.
-  goRouter('go_router'),
+  /// A typed route through the app's router (`context.nav.push`).
+  router('Typed route'),
 
   /// `Navigator.push` with a TransitionPageRoute.
   navigator('Navigator.push');
@@ -41,7 +41,7 @@ enum GestureChoice {
 class DemoOptions {
   const DemoOptions({
     this.preset = 'parallax',
-    this.mode = PushMode.goRouter,
+    this.mode = PushMode.router,
     this.gesture = GestureChoice.platform,
     this.spring = false,
     this.heavy = false,
@@ -50,7 +50,7 @@ class DemoOptions {
 
   factory DemoOptions.fromQuery(Map<String, String> query) => DemoOptions(
     preset: query['preset'] ?? 'parallax',
-    mode: PushMode.goRouter,
+    mode: PushMode.router,
     gesture:
         GestureChoice.values.asNameMap()[query['gesture']] ??
         GestureChoice.platform,

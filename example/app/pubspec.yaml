@@ -15,7 +15,9 @@ dependencies:
   waypoint_transitions:
   feature_home:
   feature_profile:
-  go_router: ^17.2.3
+  feature_payments:
+  profile_api:
+  payments_api:
 
 dev_dependencies:
   flutter_driver:

@@ -2,11 +2,13 @@
 // page. Run in profile mode on a real device; see docs/benchmarks/README.md.
 
 import 'package:example_app/gallery/catalog.dart';
+import 'package:example_app/gallery/demo_options.dart';
 import 'package:example_app/main.dart';
+import 'package:example_app/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:waypoint/waypoint.dart';
 
 const int rounds = 3;
 
@@ -18,30 +20,27 @@ void main() {
 
   for (final CatalogEntry entry in catalog) {
     testWidgets('transition ${entry.id}', (tester) async {
-      await tester.pumpWidget(const ExampleApp());
+      final NavController nav = createNav();
+      await tester.pumpWidget(ExampleApp(nav: nav));
       await tester.pumpAndSettle();
-      final GoRouter router = GoRouter.of(
-        tester.element(find.byType(Navigator).first),
+      final DemoRoute demo = DemoRoute(
+        DemoOptions(
+          preset: entry.id,
+          heavy: true,
+          gesture: GestureChoice.anywhere,
+        ),
       );
-      final String demo = Uri(
-        path: '/gallery/demo',
-        queryParameters: {
-          'preset': entry.id,
-          'heavy': '1',
-          'gesture': 'anywhere',
-        },
-      ).toString();
 
       await binding.watchPerformance(() async {
         for (int i = 0; i < rounds; i++) {
           // Push and pop programmatically.
-          unawaitedPush(router, demo);
+          unawaitedPush(nav, demo);
           await tester.pumpAndSettle();
-          router.pop();
+          nav.pop();
           await tester.pumpAndSettle();
 
           // Push, then pop with a finger swipe across the heavy page.
-          unawaitedPush(router, demo);
+          unawaitedPush(nav, demo);
           await tester.pumpAndSettle();
           final Size size =
               tester.view.physicalSize / tester.view.devicePixelRatio;
@@ -57,7 +56,7 @@ void main() {
   }
 }
 
-void unawaitedPush(GoRouter router, String location) {
+void unawaitedPush(Nav nav, NavRoute<void> route) {
   // ignore: discarded_futures, unawaited_futures
-  router.push<void>(location);
+  nav.push(route);
 }

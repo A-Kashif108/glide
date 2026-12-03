@@ -11,6 +11,10 @@ workspace:
   - example/app
   - example/features/home
   - example/features/profile
+  - example/features/payments
+  - example/apis/profile_api
+  - example/apis/payments_api
+  - example/go_router_app
 
 dev_dependencies:
   flutter_lints: ^5.0.0

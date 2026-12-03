@@ -1,26 +1,46 @@
-/// Home feature module. Depends on the waypoint packages, never on another
-/// feature.
+/// Home feature module. Opens other features through their contract
+/// packages (`profile_api`, `payments_api`), never their code.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:payments_api/payments_api.dart';
+import 'package:profile_api/profile_api.dart';
+import 'package:waypoint/waypoint.dart';
+
+/// The home tab's root.
+class HomeRoute extends NavRoute<void> {
+  /// Opens home.
+  const HomeRoute();
+}
+
+/// Registers the home routes.
+class HomeModule extends NavModule {
+  /// Creates the module.
+  const HomeModule();
+
+  @override
+  void register(NavRegistry routes) {
+    routes.add<HomeRoute>((context, _) => const HomeScreen());
+  }
+}
 
 /// Entry screen of the home feature.
 ///
-/// Navigation leaves the feature through callbacks that the app shell wires
-/// up, so this package never imports another feature. A callback that
-/// opens a page gets the tapped widget's screen rect: a plain value the
-/// shell can grow the next page out of, without knowing anything about
-/// this feature's widgets.
+/// It opens Profile and the send-money flow by their typed routes from the
+/// contract packages. It doesn't know which feature builds them, how they
+/// look, or where they open. It does hand over the tapped tile's rect, so
+/// the next page can grow out of it.
 class HomeScreen extends StatelessWidget {
   /// Creates the home screen.
-  const HomeScreen({super.key, this.onOpenProfile, this.onOpenGallery});
+  const HomeScreen({super.key});
 
-  /// Opens the profile feature, growing out of [origin].
-  final ValueChanged<Rect>? onOpenProfile;
-
-  /// Opens the transition gallery.
-  final VoidCallback? onOpenGallery;
+  Future<void> _sendMoney(BuildContext context) async {
+    final Payment? payment = await context.nav.push(const SendMoneyFlow());
+    if (!context.mounted || payment == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Sent $payment')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,17 +68,19 @@ class HomeScreen extends StatelessWidget {
                     label: 'Open profile',
                     icon: Icons.person_rounded,
                     color: colors.primary,
-                    onTap: () =>
-                        onOpenProfile?.call(TransitionOrigin.of(tileContext)),
+                    onTap: () => tileContext.nav.push(
+                      const ProfileRoute(),
+                      origin: TransitionOrigin.of(tileContext),
+                    ),
                   ),
                 ).reactToTransitions(),
               ),
               Expanded(
                 child: _Tile(
-                  label: 'Transition gallery',
-                  icon: Icons.auto_awesome_motion_rounded,
+                  label: 'Send money',
+                  icon: Icons.send_rounded,
                   color: colors.tertiary,
-                  onTap: onOpenGallery,
+                  onTap: () => _sendMoney(context),
                 ).reactToTransitions(),
               ),
             ],

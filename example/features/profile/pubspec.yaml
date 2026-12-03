@@ -1,5 +1,5 @@
 name: feature_profile
-description: Example feature module (profile). Depends on waypoint packages, never on other features.
+description: Example feature module (profile). Builds the profile_api routes; depends on contracts, never on other features.
 version: 0.0.1
 publish_to: none
 resolution: workspace
@@ -12,4 +12,4 @@ dependencies:
   flutter:
     sdk: flutter
   waypoint:
-  waypoint_transitions:
+  profile_api:

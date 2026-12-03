@@ -1,0 +1,15 @@
+name: feature_payments
+description: Example feature module (payments). Builds the payments_api routes; depends on contracts, never on other features.
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:
+  payments_api:

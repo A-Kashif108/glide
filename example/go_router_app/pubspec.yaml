@@ -1,0 +1,22 @@
+name: go_router_example
+description: waypoint_transitions inside a go_router app, without the waypoint router - the on-ramp for apps that keep go_router.
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  go_router: ^17.2.3
+  waypoint_transitions:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

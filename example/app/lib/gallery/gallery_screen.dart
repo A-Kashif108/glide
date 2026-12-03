@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:waypoint/waypoint.dart';
 
+import '../routes.dart';
 import 'catalog.dart';
 import 'demo_options.dart';
 import 'demo_screen.dart';
@@ -27,7 +28,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           IconButton(
             tooltip: 'Pages API demo',
             icon: const Icon(Icons.layers_outlined),
-            onPressed: () => context.push('/gallery/pages'),
+            onPressed: () => context.nav.push(const PagesApiRoute()),
           ),
         ],
       ),
@@ -38,7 +39,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
             title: const Text('Fluid showcase'),
             subtitle: const Text('Blob, morph, liquid swipe, drip, fill'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/gallery/fluid'),
+            onTap: () => context.nav.push(const FluidShowcaseRoute()),
           ),
           ListTile(
             leading: const Icon(Icons.web_stories_rounded),
@@ -47,14 +48,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
               'Sheets, dialogs, side panels, popovers, covers',
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/gallery/presentations'),
+            onTap: () => context.nav.push(const PresentationsRoute()),
           ),
           ListTile(
             leading: const Icon(Icons.receipt_long_rounded),
             title: const Text('Navigation log'),
             subtitle: const Text('Where every route went, and how fast'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/gallery/log'),
+            onTap: () => context.nav.push(const NavigationLogRoute()),
           ),
           const Divider(),
           _Section(

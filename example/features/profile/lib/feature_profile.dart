@@ -3,37 +3,71 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:profile_api/profile_api.dart';
+import 'package:waypoint/waypoint.dart';
+
+/// Registers the profile routes: everything in `profile_api`, plus routes
+/// private to this feature.
+class ProfileModule extends NavModule {
+  /// Creates the module.
+  const ProfileModule();
+
+  @override
+  void register(NavRegistry routes) {
+    routes
+      // Above the tabs. Grows out of whatever was tapped to open it, if the
+      // push said (`origin:`), else slides in.
+      ..add<ProfileRoute>(
+        (context, _) => const ProfileScreen(),
+        level: NavLevel.root,
+        transitionFor: (context, route, origin) => origin == null
+            ? RouteTransitions.sharedAxis(
+                SharedAxis.horizontal,
+                fillColor: Theme.of(context).colorScheme.surface,
+              )
+            : RouteTransitions.blob(
+                origin: origin,
+                color: Theme.of(context).colorScheme.primary,
+                originRadius: 24,
+              ),
+      )
+      ..add<EditProfileRoute>(
+        (context, _) => const EditProfileSheet(),
+        presentation: const SheetPresentation(stacked: true),
+      )
+      ..add<_SignOutRoute>(
+        (context, _) => const _SignOutDialog(),
+        presentation: const DialogPresentation(),
+      );
+  }
+}
+
+/// Asks before signing out. Private to this feature: no other feature
+/// opens it, so it isn't in the contract.
+class _SignOutRoute extends NavRoute<bool> {
+  const _SignOutRoute();
+}
 
 /// Entry screen of the profile feature. Its content rises in as the page
 /// arrives, however the app shell chose to open it.
 class ProfileScreen extends StatelessWidget {
   /// Creates the profile screen.
-  const ProfileScreen({super.key, this.onEditProfile});
-
-  /// Opens the profile editor. The shell decides how: in this example it is
-  /// a router page (`/profile/edit`) presented as a sheet, so a deep link
-  /// can open it too.
-  final VoidCallback? onEditProfile;
+  const ProfileScreen({super.key});
 
   Future<void> _signOut(BuildContext context) async {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    // A dialog that belongs to this feature: pushed straight on the
-    // Navigator, presented as a dialog, with a typed result.
-    final bool? confirmed = await Navigator.of(context, rootNavigator: true)
-        .push(
-          TransitionPageRoute<bool>(
-            settings: const RouteSettings(name: 'sign-out-dialog'),
-            presentation: DialogPresentation(
-              color: colors.surfaceContainerHigh,
-            ),
-            builder: (_) => const _SignOutDialog(),
-          ),
-        );
+    final bool? confirmed = await context.nav.push(const _SignOutRoute());
     if (!context.mounted || confirmed == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(confirmed ? 'Signed out' : 'Stayed signed in')),
     );
+  }
+
+  Future<void> _edit(BuildContext context) async {
+    final bool? saved = await context.nav.push(const EditProfileRoute());
+    if (!context.mounted || saved != true) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Profile saved')));
   }
 
   @override
@@ -67,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Center(
             child: FilledButton.tonalIcon(
-              onPressed: onEditProfile,
+              onPressed: () => _edit(context),
               icon: const Icon(Icons.edit_rounded),
               label: const Text('Edit profile'),
             ),
@@ -100,7 +134,7 @@ class ProfileScreen extends StatelessWidget {
 }
 
 /// Edits the profile. Shown however the shell presents it (a sheet in this
-/// example); closes with `Navigator.pop`, returning whether it saved.
+/// example); closes with `context.nav.pop`, returning whether it saved.
 class EditProfileSheet extends StatelessWidget {
   /// Creates the editor.
   const EditProfileSheet({super.key});
@@ -143,7 +177,7 @@ class EditProfileSheet extends StatelessWidget {
             ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => context.nav.pop(true),
             child: const Text('Save'),
           ),
         ],
@@ -174,11 +208,11 @@ class _SignOutDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => context.nav.pop(false),
                   child: const Text('Cancel'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: () => context.nav.pop(true),
                   child: const Text('Sign out'),
                 ),
               ],

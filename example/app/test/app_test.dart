@@ -1,35 +1,52 @@
 import 'package:example_app/gallery/gallery_screen.dart';
 import 'package:example_app/main.dart';
+import 'package:example_app/routes.dart';
+import 'package:feature_home/feature_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:payments_api/payments_api.dart';
+import 'package:profile_api/profile_api.dart';
+import 'package:waypoint/testing.dart';
+import 'package:waypoint/waypoint.dart';
 
-String location(WidgetTester tester) => GoRouter.of(
-  tester.element(find.byType(Navigator).first),
-).state.uri.toString();
+late NavController nav;
+
+Future<void> pumpApp(WidgetTester tester) async {
+  nav = createNav();
+  await tester.pumpWidget(ExampleApp(nav: nav));
+  await tester.pumpAndSettle();
+}
 
 Future<void> openGallery(WidgetTester tester) async {
-  await tester.pumpWidget(const ExampleApp());
-  await tester.tap(find.text('Transition gallery'));
+  await pumpApp(tester);
+  await tester.tap(find.text('Gallery'));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('home opens the profile feature through go_router', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const ExampleApp());
+  test('every contract route has a screen', () {
+    final NavController controller = createNav();
+    addTearDown(controller.dispose);
+    expect(
+      missingRoutes(controller, [...profileRoutes, ...paymentsRoutes]),
+      isEmpty,
+    );
+  });
+
+  testWidgets('home opens the profile feature by its contract route, above '
+      'the tabs', (tester) async {
+    await pumpApp(tester);
     await tester.tap(find.text('Open profile'));
     await tester.pumpAndSettle();
     expect(find.text('Profile feature'), findsOneWidget);
-    expect(location(tester), '/profile');
+    expect(nav.root.routes, [isA<ShellRoute>(), isA<ProfileRoute>()]);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets(
-    'swiping back keeps go_router in sync',
+    'swiping back closes profile',
     (tester) async {
-      await tester.pumpWidget(const ExampleApp());
+      await pumpApp(tester);
       await tester.tap(find.text('Open profile'));
       await tester.pumpAndSettle();
 
@@ -41,18 +58,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Profile feature'), findsNothing);
       expect(find.text('Open profile'), findsOneWidget);
-      expect(location(tester), '/');
+      expect(nav.root.routes, [isA<ShellRoute>()]);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
-  testWidgets('gallery opens a demo through go_router', (tester) async {
+  testWidgets('gallery opens a demo as a typed route, in its tab', (
+    tester,
+  ) async {
     await openGallery(tester);
     await tester.scrollUntilVisible(find.text('Zoom'), 200);
     await tester.tap(find.text('Zoom'));
     await tester.pumpAndSettle();
     expect(find.text('Zoom · 1'), findsOneWidget);
-    expect(location(tester), startsWith('/gallery/demo?preset=zoom'));
+    expect(nav.visibleStack.routes.last, isA<DemoRoute>());
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.tap(find.text('Push another'));
     await tester.pumpAndSettle();
@@ -158,8 +178,7 @@ void main() {
 
   testWidgets('multi-module: home (inside a tab navigator) reacts while '
       'profile (another feature) opens on the root navigator', (tester) async {
-    await tester.pumpWidget(const ExampleApp());
-    await tester.pumpAndSettle();
+    await pumpApp(tester);
     final Offset activityRest = tester.getCenter(find.text('Activity 1'));
     final Offset tabBarRest = tester.getCenter(find.byType(NavigationBar));
 
@@ -173,23 +192,21 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.text('Profile feature'), findsOneWidget);
-    expect(location(tester), '/profile');
 
     // ...and settle exactly back when it closes.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(tester.getCenter(find.text('Activity 1')), activityRest);
     expect(tester.getCenter(find.byType(NavigationBar)), tabBarRest);
-    expect(location(tester), '/');
   });
 
   Future<void> openProfile(WidgetTester tester) async {
-    await tester.pumpWidget(const ExampleApp());
+    await pumpApp(tester);
     await tester.tap(find.text('Open profile'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('profile edit is a router page presented as a sheet', (
+  testWidgets('profile edit is a route presented as a stacked sheet', (
     tester,
   ) async {
     await openProfile(tester);
@@ -198,7 +215,7 @@ void main() {
         .width;
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/profile/edit');
+    expect(nav.root.routes.last, isA<EditProfileRoute>());
     // The sheet is up and Profile, behind it, is still there: stacked.
     expect(find.text('Weekly summary email'), findsOneWidget);
     expect(find.text('Profile feature'), findsOneWidget);
@@ -207,11 +224,11 @@ void main() {
       lessThan(profileWidth),
     );
 
-    // A tap above the sheet closes it, and go_router hears about it.
+    // A tap above the sheet closes it.
     await tester.tapAt(const Offset(400, 5));
     await tester.pumpAndSettle();
     expect(find.text('Weekly summary email'), findsNothing);
-    expect(location(tester), '/profile');
+    expect(nav.root.routes.last, isA<ProfileRoute>());
     expect(tester.getRect(find.text('Profile feature')).width, profileWidth);
   });
 
@@ -255,16 +272,66 @@ void main() {
                 '${e.route.kind} ${e.route.navigator} ${e.cause?.name ?? ''}'
             .trim();
     expect(events.map(line), [
-      // go_router's page for the tab shell, reported by the root observer.
-      'push MaterialPageRoute MaterialPageRoute root',
-      'add / page home-tab',
-      'push /profile page root',
-      'push /profile/edit sheet root',
-      'pop /profile/edit sheet root barrier',
-      'pop /profile page root code',
-      'add /gallery page gallery-tab',
-      'push /gallery/presentations page gallery-tab',
+      'add ShellRoute page root',
+      'add HomeRoute page HomeRoute tab',
+      'push ProfileRoute page root',
+      'push EditProfileRoute sheet root',
+      'pop EditProfileRoute sheet root barrier',
+      'pop ProfileRoute page root code',
+      'add GalleryRoute page GalleryRoute tab',
+      'push PresentationsRoute page GalleryRoute tab',
     ]);
+  });
+
+  testWidgets('send money: a flow from another feature returns a payment', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Send money'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing); // a cover, above tabs
+    await tester.tap(find.text('Ada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('£20'));
+    await tester.pumpAndSettle();
+    // Back walks the steps inside the flow...
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('How much to Ada?'), findsOneWidget);
+    await tester.tap(find.text('£50'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    // ...and Send closes the whole flow with its result.
+    expect(find.text('Sent £50 to Ada'), findsOneWidget);
+    expect(nav.root.routes, [isA<ShellRoute>()]);
+  });
+
+  testWidgets('cancelling the flow returns nothing', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Send money'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sent'), findsNothing);
+    expect(find.text('Open profile'), findsOneWidget);
+  });
+
+  testWidgets('back: the gallery tab\'s page, then home, then the system', (
+    tester,
+  ) async {
+    await openGallery(tester);
+    await tester.tap(find.text('Presentations'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(GalleryScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(nav.visibleStack.routes, [isA<HomeRoute>()]);
+    expect(await nav.maybePop(), isFalse);
   });
 
   Future<void> openPresentations(WidgetTester tester) async {

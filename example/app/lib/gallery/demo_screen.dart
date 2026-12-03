@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:waypoint/waypoint.dart';
 
 import '../heavy/heavy_screen.dart';
+import '../routes.dart';
 import 'catalog.dart';
 import 'demo_options.dart';
 
-/// Opens a demo page the way [options] says: through go_router or with a
-/// plain `Navigator.push`.
+/// Opens a demo page the way [options] says: as a typed route through the
+/// app's router, or with a plain `Navigator.push`.
 void openDemo(BuildContext context, DemoOptions options) {
   switch (options.mode) {
-    case PushMode.goRouter:
-      context.push(
-        Uri(
-          path: '/gallery/demo',
-          queryParameters: options.toQuery(),
-        ).toString(),
-      );
+    case PushMode.router:
+      context.nav.push(DemoRoute(options));
     case PushMode.navigator:
       Navigator.of(context).push(
         TransitionPageRoute<void>(

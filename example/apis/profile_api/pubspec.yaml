@@ -1,0 +1,14 @@
+name: profile_api
+description: Contract for the profile feature - its routes, nothing else. Other features depend on this, never on feature_profile.
+version: 0.0.1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  waypoint:

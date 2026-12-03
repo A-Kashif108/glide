@@ -1,35 +1,42 @@
+import 'package:feature_home/feature_home.dart';
+import 'package:feature_payments/feature_payments.dart';
+import 'package:feature_profile/feature_profile.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:waypoint/waypoint.dart';
 
-import 'router.dart';
+import 'routes.dart';
 
 void main() {
   // Every navigation, with frame times, in the console (`flutter run`,
   // `adb logcat`, Xcode) and in the app's Navigation log screen. On in
   // every build mode here because this app exists to be measured.
   NavigationMonitor.logToConsole();
-  runApp(const ExampleApp());
+  runApp(ExampleApp(nav: createNav()));
 }
 
+/// The app's navigation: the shell's routes plus every feature's module.
+/// The only place that knows all the features.
+NavController createNav() => NavController(
+  modules: const [AppModule(), HomeModule(), ProfileModule(), PaymentsModule()],
+  initial: const ShellRoute(),
+);
+
 /// App shell that composes the feature modules.
-///
-/// Routing uses go_router for now, with waypoint_transitions supplying every
-/// page transition. It moves to the waypoint router in milestone 2.
 class ExampleApp extends StatefulWidget {
-  /// Creates the example app.
-  const ExampleApp({super.key});
+  /// Creates the example app around [nav].
+  const ExampleApp({required this.nav, super.key});
+
+  /// The app's navigation.
+  final NavController nav;
 
   @override
   State<ExampleApp> createState() => _ExampleAppState();
 }
 
 class _ExampleAppState extends State<ExampleApp> {
-  final GoRouter _router = createRouter();
-
   @override
   void dispose() {
-    _router.dispose();
+    widget.nav.dispose();
     super.dispose();
   }
 
@@ -38,7 +45,7 @@ class _ExampleAppState extends State<ExampleApp> {
     return MaterialApp.router(
       title: 'waypoint example',
       theme: ThemeData(colorSchemeSeed: Colors.indigo),
-      routerConfig: _router,
+      routerConfig: widget.nav.routerConfig,
     );
   }
 }
