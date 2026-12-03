@@ -117,6 +117,22 @@ Within run-to-run noise: no router cost. Both are well above the 2026-12-02 `flu
 
 All three missed frames are in the first two flights (one-time setup of the flight's layers); flights 3 to 6 missed none, at about 1 ms raster, like the page without a flight.
 
+### Expressive presets (M4), iPhone 16 Pro, 2026-12-04
+
+Same method as the iPhone preset table (3 rounds of push → pop and push → swipe-back onto the heavy page). Times in ms; budget 8.3 ms. cube ran first, so its misses include one-time setup.
+
+| Preset | Frames | Build p90 | Build p99 | Raster p90 | Raster p99 | Missed (build) | Missed (raster) |
+|---|---|---|---|---|---|---|---|
+| cube | 741 | 0.9 | 4.5 | 2.7 | 7.1 | 1 | 5 |
+| flip | 813 | 0.9 | 3.5 | 2.1 | 5.7 | 2 | 2 |
+| door | 748 | 0.9 | 4.8 | 1.8 | 3.4 | 1 | 0 |
+| carousel | 814 | 0.9 | 4.2 | 3.8 | 8.5 | 4 | 9 |
+| wipe | 695 | 0.9 | 2.6 | 1.2 | 2.1 | 2 | 0 |
+| depth | 695 | 0.9 | 3.7 | 2.9 | 7.1 | 1 | 3 |
+| parallax + blurScrim | 631 | 1.0 | 4.9 | 3.7 | 8.1 | 0 | 6 |
+
+Carousel (two pages turned and scaled in 3D) and the blur (a full-page blur per frame, documented as expensive) cost the most; both stay mostly inside budget on this phone. Not yet run on the Moto.
+
 ### Fluid showcase (blob + reacting elements), moto g06 power
 
 `integration_test/fluid_perf_test.dart` opens and closes Send and Rewards three times each.
