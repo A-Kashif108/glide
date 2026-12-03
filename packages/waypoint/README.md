@@ -137,4 +137,4 @@ A module that lists the route types other features open (`routeTypes`) registers
 
 ## Coming back after the app is killed
 
-`MaterialApp.router(restorationScopeId: 'app', routerConfig: nav.routerConfig)` saves the stacks (each route as its link, the open tab, each tab's stack) and restores them when the system relaunches the app. Restored routes pass their guards again. Routes without a `RouteLink` can't be saved, so a stack is restored up to the first one; flows restart at their first step.
+`MaterialApp.router(restorationScopeId: 'app', routerConfig: nav.routerConfig)` saves the stacks (each route as its link, the open tab, each tab's stack) and restores them when the system relaunches the app. Restored routes pass their guards again. Routes without a `RouteLink` can't be saved, so a stack is restored up to the first one; flows restart at their first step. On iOS 27 (UIScene) with Flutter 3.35, Flutter's restoration doesn't run, so this works on Android only for now.
