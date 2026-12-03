@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
 import 'container_transform.dart';
+import 'expressive.dart';
 import 'presentation.dart';
 import 'reveal.dart';
 import 'route_transition.dart';
@@ -378,6 +379,46 @@ abstract final class RouteTransitions {
     Animation<double> animation,
     Widget child,
   ) => _Dim(animation, 0.15, child);
+
+  // ------------------------------------------------------------ expressive
+  //
+  // For moments that should stand out. Material advises a simple style for
+  // everyday navigation (no stylised motion on frequent transitions), so
+  // none of these is a default.
+
+  /// Two faces of a cube turning together about the edge they share.
+  static RouteTransition cube({TransitionEdge from = TransitionEdge.end}) =>
+      ExpressiveTransitions.cube(from: from);
+
+  /// A card flip: the old page turns away edge-on, then the new one turns
+  /// in. About the vertical axis, or the horizontal one with [vertical].
+  static RouteTransition flip({bool vertical = false}) =>
+      ExpressiveTransitions.flip(horizontal: !vertical);
+
+  /// A door: the new page swings shut over the old one, hinged on the edge
+  /// opposite [from].
+  static RouteTransition door({TransitionEdge from = TransitionEdge.end}) =>
+      ExpressiveTransitions.door(from: from);
+
+  /// Pages on a turning carousel: the old one swings away and back while
+  /// the new one swings in and forward.
+  static RouteTransition carousel({TransitionEdge from = TransitionEdge.end}) =>
+      ExpressiveTransitions.carousel(from: from);
+
+  /// A straight wipe across from [from]; the old page stays still.
+  static RouteTransition wipe({TransitionEdge from = TransitionEdge.end}) =>
+      ExpressiveTransitions.wipe(from: from);
+
+  /// Depth: the new page settles in from slightly in front while the old
+  /// one sinks back, with clean fades.
+  static RouteTransition depth() => ExpressiveTransitions.depth();
+
+  /// Blurs the page underneath by up to [sigma] as it is covered: add it
+  /// to another transition, `RouteTransitions.slide() +
+  /// RouteTransitions.blurScrim()`. Expensive (a full-page blur per frame).
+  /// For sheets and dialogs use their `barrierBlur`.
+  static RouteTransition blurScrim({double sigma = 8}) =>
+      ExpressiveTransitions.blurScrim(sigma: sigma);
 
   /// The platform's native look: [parallax] on iOS and macOS, [zoom]
   /// elsewhere.

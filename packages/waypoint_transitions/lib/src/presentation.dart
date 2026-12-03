@@ -56,6 +56,11 @@ abstract class RoutePresentation {
   /// Whether tapping outside the surface closes the route.
   bool get barrierDismissible => false;
 
+  /// How strongly the page underneath is blurred while this is open
+  /// (Gaussian sigma; 0 for none). It grows with the opening animation.
+  /// Expensive: a blur over the whole screen every frame.
+  double get barrierBlur => 0;
+
   /// The barrier's label for screen readers.
   String? get barrierLabel => barrierDismissible ? 'Dismiss' : null;
 
@@ -220,6 +225,7 @@ class SheetPresentation extends RoutePresentation {
     this.stacked = false,
     this.barrierColor = const Color(0x66000000),
     this.dismissible = true,
+    this.barrierBlur = 0,
     this.useSafeArea = true,
   }) : assert(heightFactor == null || (heightFactor > 0 && heightFactor <= 1)),
        assert(maxHeightFactor > 0 && maxHeightFactor <= 1);
@@ -260,6 +266,11 @@ class SheetPresentation extends RoutePresentation {
 
   /// Whether to keep the content clear of the bottom system inset.
   final bool useSafeArea;
+
+  /// How strongly the page underneath blurs while open (Gaussian sigma).
+  /// Expensive; 0 for none.
+  @override
+  final double barrierBlur;
 
   @override
   String get kind => 'sheet';
@@ -356,6 +367,7 @@ class DialogPresentation extends RoutePresentation {
     ),
     this.barrierColor = const Color(0x8A000000),
     this.dismissible = true,
+    this.barrierBlur = 0,
   });
 
   /// The dialog's background. Defaults to a light or dark surface colour.
@@ -378,6 +390,11 @@ class DialogPresentation extends RoutePresentation {
 
   /// Whether a tap on the barrier closes the dialog.
   final bool dismissible;
+
+  /// How strongly the page underneath blurs while open (Gaussian sigma).
+  /// Expensive; 0 for none.
+  @override
+  final double barrierBlur;
 
   @override
   String get kind => 'dialog';
@@ -454,6 +471,7 @@ class SidePanelPresentation extends RoutePresentation {
     this.borderRadius = 16,
     this.barrierColor = const Color(0x66000000),
     this.dismissible = true,
+    this.barrierBlur = 0,
   }) : assert(
          edge == TransitionEdge.start || edge == TransitionEdge.end,
          'A side panel sits at the start or end edge.',
@@ -479,6 +497,11 @@ class SidePanelPresentation extends RoutePresentation {
 
   /// Whether a tap on the barrier or a swipe towards [edge] closes it.
   final bool dismissible;
+
+  /// How strongly the page underneath blurs while open (Gaussian sigma).
+  /// Expensive; 0 for none.
+  @override
+  final double barrierBlur;
 
   @override
   String get kind => 'side panel';
@@ -558,6 +581,7 @@ class PopoverPresentation extends RoutePresentation {
     this.margin = 12,
     this.barrierColor,
     this.dismissible = true,
+    this.barrierBlur = 0,
   });
 
   /// What it is attached to, in global coordinates.
@@ -583,6 +607,11 @@ class PopoverPresentation extends RoutePresentation {
 
   /// Whether a tap outside closes it.
   final bool dismissible;
+
+  /// How strongly the page underneath blurs while open (Gaussian sigma).
+  /// Expensive; 0 for none.
+  @override
+  final double barrierBlur;
 
   @override
   String get kind => 'popover';

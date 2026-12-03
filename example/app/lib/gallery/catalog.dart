@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:waypoint_transitions/waypoint_transitions.dart';
 
@@ -115,47 +113,47 @@ final List<CatalogEntry> catalog = [
   ),
   CatalogEntry(
     'cube',
-    'Cube (custom)',
-    'Hand-written builders for both pages: a 3D cube turn.',
-    (_) => cube,
+    'Cube',
+    'Expressive: both pages turn like two faces of a cube.',
+    (_) => RouteTransitions.cube(),
+  ),
+  CatalogEntry(
+    'flip',
+    'Flip',
+    'Expressive: the old page turns away edge-on, the new one turns in.',
+    (_) => RouteTransitions.flip(),
+  ),
+  CatalogEntry(
+    'door',
+    'Door',
+    'Expressive: the new page swings shut over the old one.',
+    (_) => RouteTransitions.door(),
+  ),
+  CatalogEntry(
+    'carousel',
+    'Carousel',
+    'Expressive: pages on a turning carousel.',
+    (_) => RouteTransitions.carousel(),
+  ),
+  CatalogEntry(
+    'wipe',
+    'Wipe',
+    'A straight edge sweeps the new page across.',
+    (_) => RouteTransitions.wipe(),
+  ),
+  CatalogEntry(
+    'depth',
+    'Depth',
+    'The new page settles in from the front as the old one sinks back.',
+    (_) => RouteTransitions.depth(),
+  ),
+  CatalogEntry(
+    'blurScrim',
+    'Slide + blur',
+    'The page underneath blurs as it is covered (expensive).',
+    (_) => RouteTransitions.parallax() + RouteTransitions.blurScrim(),
   ),
 ];
-
-/// A custom transition written from scratch: both pages rotate like two
-/// faces of a cube, joined at the edge where they meet.
-final RouteTransition cube = RouteTransition(
-  duration: const Duration(milliseconds: 500),
-  enter: (context, animation, child) => AnimatedBuilder(
-    animation: animation,
-    builder: (context, child) => FractionalTranslation(
-      // The incoming face's left edge travels with the outgoing face's
-      // right edge.
-      translation: Offset(1 - animation.value, 0),
-      child: Transform(
-        alignment: Alignment.centerLeft,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.001)
-          ..rotateY((1 - animation.value) * -math.pi / 2),
-        child: child,
-      ),
-    ),
-    child: child,
-  ),
-  exit: (context, animation, child) => AnimatedBuilder(
-    animation: animation,
-    builder: (context, child) => FractionalTranslation(
-      translation: Offset(-animation.value, 0),
-      child: Transform(
-        alignment: Alignment.centerRight,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.001)
-          ..rotateY(animation.value * math.pi / 2),
-        child: child,
-      ),
-    ),
-    child: child,
-  ),
-);
 
 CatalogEntry entryFor(String id) =>
     catalog.firstWhere((e) => e.id == id, orElse: () => catalog.first);

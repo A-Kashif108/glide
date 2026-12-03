@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
@@ -539,8 +540,27 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     // microtasks later (after `willPop`): forget the tap only after that.
     onPointerUp: (_) => Timer.run(() => _barrierTouched = false),
     onPointerCancel: (_) => _barrierTouched = false,
-    child: super.buildModalBarrier(),
+    child: _blurBarrier(super.buildModalBarrier()),
   );
+
+  /// The presentation's [RoutePresentation.barrierBlur], growing with the
+  /// route's progress (Flutter's barrier filter would snap on at once).
+  Widget _blurBarrier(Widget barrier) {
+    final double sigma = presentation.barrierBlur;
+    if (sigma <= 0) return barrier;
+    return AnimatedBuilder(
+      animation: progress,
+      child: barrier,
+      builder: (context, barrier) {
+        final double t = progress.value.clamp(0.0, 1.0);
+        if (t <= 0.001) return barrier!;
+        return BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigma * t, sigmaY: sigma * t),
+          child: barrier,
+        );
+      },
+    );
+  }
 
   @override
   void dispose() {

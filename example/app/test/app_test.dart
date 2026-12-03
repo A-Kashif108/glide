@@ -90,7 +90,7 @@ void main() {
     await tester.tap(find.text('Navigator.push'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Cube (custom)'),
+      find.text('Cube'),
       200,
       scrollable: find
           .descendant(
@@ -101,13 +101,13 @@ void main() {
     );
     // Centre it: at the viewport's bottom edge it sits under the tab bar.
     await Scrollable.ensureVisible(
-      tester.element(find.text('Cube (custom)')),
+      tester.element(find.text('Cube')),
       alignment: 0.5,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cube (custom)'));
+    await tester.tap(find.text('Cube'));
     await tester.pumpAndSettle();
-    expect(find.text('Cube (custom) · 1'), findsOneWidget);
+    expect(find.text('Cube · 1'), findsOneWidget);
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
