@@ -12,6 +12,7 @@ import 'monitor.dart';
 import 'predictive_back.dart';
 import 'presentation.dart';
 import 'presets.dart';
+import 'route_activity.dart';
 import 'route_transition.dart';
 import 'shared_element.dart';
 
@@ -213,12 +214,14 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   void didChangeNext(Route<dynamic>? nextRoute) {
     _trackNext(nextRoute);
     super.didChangeNext(nextRoute);
+    _updateActivity();
   }
 
   @override
   void didPopNext(Route<dynamic> nextRoute) {
     _trackNext(nextRoute);
     super.didPopNext(nextRoute);
+    _updateActivity();
   }
 
   /// Hands this route's exit half to the route underneath, whatever kind of
@@ -258,10 +261,13 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   ) {
     final Widget content = buildContent(context);
     _content ??= content;
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      child: content,
+    return RouteActivityHost(
+      activity: _activity,
+      child: Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: content,
+      ),
     );
   }
 
@@ -321,6 +327,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   void _startGesture(TransitionDriver driver) {
     _gestureActive = true;
+    _updateActivity();
     _gestureNavigator = navigator!..didStartUserGesture();
     _startRun(forward: false, driver: driver);
     SharedFlights.start(this, arriving: false);
@@ -343,6 +350,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   /// second, positive towards fully shown.
   void _finishGesture({required bool pop, double velocity = 0}) {
     _gestureActive = false;
+    _updateActivity();
     final NavigatorState? navigator = _gestureNavigator;
     _gestureNavigator = null;
     if (navigator == null) return;
@@ -406,6 +414,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   void _abandonGesture() {
     if (!_gestureActive) return;
     _gestureActive = false;
+    _updateActivity();
     _endRun(completed: false);
     final NavigatorState? navigator = _gestureNavigator;
     _gestureNavigator = null;
@@ -469,6 +478,46 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     if (_gestureActive) _finishGesture(pop: false);
   }
 
+  // ---------------------------------------------------------------- activity
+
+  final ValueNotifier<RouteActivity> _activity = ValueNotifier<RouteActivity>(
+    RouteActivity.entering,
+  );
+
+  /// Where this route's page is in its life on screen; its page reads it
+  /// with `RouteActivity.of` / `RouteActivity.listenableOf`.
+  ValueListenable<RouteActivity> get activity => _activity;
+
+  void _activityStatus(AnimationStatus _) => _updateActivity();
+
+  void _updateActivity() {
+    if (_disposed) return;
+    _activity.value = _computeActivity();
+  }
+
+  RouteActivity _computeActivity() {
+    if (_popped || !isActive) return RouteActivity.leaving;
+    if (!isCurrent) return RouteActivity.covered;
+    // A finger holding the page: still the one in use until it lets go.
+    if (_gestureActive) return RouteActivity.active;
+    // The controller, not `animation`: that proxy reads as completed while
+    // the route is offstage for its measuring frame.
+    if (!controller!.isCompleted) return RouteActivity.entering;
+    // Being uncovered as the route above leaves.
+    if (!(secondaryAnimation?.isDismissed ?? true)) {
+      return RouteActivity.entering;
+    }
+    return RouteActivity.active;
+  }
+
+  bool _disposed = false;
+
+  @override
+  void changedInternalState() {
+    super.changedInternalState();
+    _updateActivity();
+  }
+
   // --------------------------------------------------------------- lifecycle
 
   @override
@@ -478,6 +527,8 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     // The controller, not `animation`: that is a proxy which reads as
     // completed while the route is offstage for its measuring frame.
     controller!.addStatusListener(_monitorStatus);
+    controller!.addStatusListener(_activityStatus);
+    secondaryAnimation!.addStatusListener(_activityStatus);
     // Now, while the navigator is surely active: a route removed later may
     // go with its navigator, when looking it up is no longer allowed. One
     // cached lookup per navigator.
@@ -508,13 +559,16 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     }
     _report(NavigationAction.push);
     _startRun(forward: true, driver: _timedDriver);
-    return super.didPush();
+    final TickerFuture pushed = super.didPush();
+    _updateActivity();
+    return pushed;
   }
 
   @override
   void didAdd() {
     _report(NavigationAction.add);
     super.didAdd();
+    _updateActivity();
   }
 
   @override
@@ -539,7 +593,9 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
       _startRun(forward: false, driver: _timedDriver);
     }
     SharedFlights.start(this, arriving: false);
-    return super.didPop(result);
+    final bool popped = super.didPop(result);
+    _updateActivity();
+    return popped;
   }
 
   /// Tells barrier taps apart from other pops.
@@ -575,6 +631,8 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   void dispose() {
+    _disposed = true;
+    _activity.dispose();
     SharedFlights.routeGone(this);
     if (!_popped) _report(NavigationAction.remove);
     _endRun(completed: false);

@@ -63,4 +63,25 @@ void main() {
       expect(_alive, isEmpty, reason: 'pop $i disposes in one frame');
     }
   });
+
+  testWidgets('router screens know their activity', (tester) async {
+    final NavController nav = await pumpNav(tester);
+    RouteActivity of(String text) => RouteActivity.listenableOf(
+      tester.element(find.text(text, skipOffstage: false)),
+    ).value;
+    expect(of('home'), RouteActivity.active);
+    unawaited(nav.push(const DetailRoute(1)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(of('detail 1'), RouteActivity.entering);
+    expect(of('home'), RouteActivity.covered);
+    await tester.pumpAndSettle();
+    expect(of('detail 1'), RouteActivity.active);
+    nav.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(of('detail 1'), RouteActivity.leaving);
+    await tester.pumpAndSettle();
+    expect(of('home'), RouteActivity.active);
+  });
 }
