@@ -473,7 +473,25 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   bool get acceptsPredictiveBack =>
-      transition.predictiveBack && _canStartGesture() && _onScreen;
+      transition.predictiveBack &&
+      _canStartGesture() &&
+      _onScreen &&
+      !_coveredOutside;
+
+  /// True when a route in an outer navigator covers this route's navigator:
+  /// a sheet or dialog opened above the tabs while this page is on top of
+  /// its tab. Back belongs to that sheet or dialog then, not to this page,
+  /// even though this page is the top of its own (deeper) navigator.
+  bool get _coveredOutside {
+    NavigatorState? nav = navigator;
+    while (nav != null && nav.mounted) {
+      final ModalRoute<Object?>? host = ModalRoute.of(nav.context);
+      if (host == null) return false;
+      if (!host.isCurrent) return true;
+      nav = host.navigator;
+    }
+    return false;
+  }
 
   /// False inside a hidden tab: tab shells keep hidden tabs' navigators
   /// alive but switch their tickers off. Without this, the system back

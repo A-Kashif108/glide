@@ -12,6 +12,7 @@ final TargetPlatformVariant android = TargetPlatformVariant.only(
 );
 
 void main() {
+  coveredByOuterRouteTests();
   testWidgets('progress drives any transition, commit pops without jumping '
       'back', (tester) async {
     final nav = await pumpApp(tester);
@@ -218,5 +219,85 @@ void main() {
     expect(route.isActive, isTrue);
     expect(route.animation!.value, 1);
     expect(nav.currentState!.userGestureInProgress, isFalse);
+  }, variant: android);
+}
+
+// Appended: back with a sheet or dialog over a nested navigator's page.
+void coveredByOuterRouteTests() {
+  final TargetPlatformVariant android = TargetPlatformVariant.only(
+    TargetPlatform.android,
+  );
+
+  /// An outer app whose home holds a nested navigator (like a tab) with
+  /// two pages, 'inner root' and 'inner b' on top.
+  Future<(GlobalKey<NavigatorState>, GlobalKey<NavigatorState>)> pumpNested(
+    WidgetTester tester,
+  ) async {
+    final GlobalKey<NavigatorState> outer = GlobalKey<NavigatorState>();
+    final GlobalKey<NavigatorState> inner = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: outer,
+        home: Navigator(
+          key: inner,
+          onGenerateRoute: (_) => TransitionPageRoute<void>(
+            builder: (_) => const Screen(label: 'inner root'),
+          ),
+        ),
+      ),
+    );
+    inner.currentState!.push(
+      TransitionPageRoute<void>(
+        transition: RouteTransitions.slide(),
+        builder: (_) => const Screen(label: 'inner b'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (outer, inner);
+  }
+
+  testWidgets('back with a sheet over a nested page closes the sheet, not '
+      'the page under it', (tester) async {
+    final (outer, _) = await pumpNested(tester);
+    outer.currentState!.push(
+      TransitionPageRoute<void>(
+        presentation: const SheetPresentation(),
+        builder: (_) => const SizedBox(height: 200, child: Text('sheet')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await sendBackGesture(tester, 'startBackGesture');
+    await sendBackGesture(tester, 'updateBackGestureProgress', 0.5);
+    await sendBackGesture(tester, 'commitBackGesture');
+    await tester.pumpAndSettle();
+    expect(find.text('sheet'), findsNothing);
+    expect(find.text('inner b'), findsOneWidget);
+  }, variant: android);
+
+  testWidgets('back with a dialog over a nested page closes the dialog', (
+    tester,
+  ) async {
+    final (outer, _) = await pumpNested(tester);
+    showDialog<void>(
+      context: outer.currentContext!,
+      builder: (_) => const AlertDialog(content: Text('dialog')),
+    );
+    await tester.pumpAndSettle();
+    await sendBackGesture(tester, 'startBackGesture');
+    await sendBackGesture(tester, 'commitBackGesture');
+    await tester.pumpAndSettle();
+    expect(find.text('dialog'), findsNothing);
+    expect(find.text('inner b'), findsOneWidget);
+  }, variant: android);
+
+  testWidgets('with nothing over it, back still closes the nested page', (
+    tester,
+  ) async {
+    await pumpNested(tester);
+    await sendBackGesture(tester, 'startBackGesture');
+    await sendBackGesture(tester, 'commitBackGesture');
+    await tester.pumpAndSettle();
+    expect(find.text('inner b'), findsNothing);
+    expect(find.text('inner root'), findsOneWidget);
   }, variant: android);
 }
