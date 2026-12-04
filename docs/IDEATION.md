@@ -461,11 +461,12 @@ Goal: better than go_router and auto_route on overall performance and feel, not 
 
 **Ranked improvements** (each with how it would be measured):
 
-1. **P1: build the destination on intent.** Start building the route offstage on pointer-down, or when `nav.prefetch(route)` is called, and use the built page when the push commits.
-   - It is cancelled if the tap is, capped at 1–2 builds, runs no guards until commit, and is opt-in per route because `initState` runs early.
-   - It targets the dominant cost: the page build, about 40 ms on the Moto.
-   - Prior art: Chrome's `conservative` prerender, React Navigation `preload`, Expo `prefetch`, MAPP (IWQoS 2025).
-   - Measure first: the head start from touch-down to touch-up. Then: the push frame's build ms and tap-to-first-motion.
+1. **P1: build the destination on intent.** *Built: `Nav.prefetch` and `NavLink`.*
+   - On pointer-down (`NavLink`) or `nav.prefetch(route)`, the real route is pushed held: built and laid out offstage, still at the start of its transition, not taking focus, not counted as open.
+   - The push (on tap) runs the guards, then starts the transition without building the page.
+   - Back, links, guard re-checks, another push, a drag or a touch with no tap drop it unseen.
+   - Moving a pre-built page into the route (GlobalKey) was rejected: Flutter rebuilds every widget with an inherited dependency on a move, which is most of a page.
+   - Moto, heavy page, a push 100 ms after the prefetch, medians across three runs: tap to first motion 23–34 ms against 41–66 ms; slowest frame build in the push 4–8 ms against 28–46 ms.
 2. **P2: navigation that is never blocked** (iOS 26). *Built.*
    - Swiping back or tapping back during a push reverses it from where it is.
    - No route ignores input while it animates, unlike Flutter's ~700 ms after predictive back (#153577).

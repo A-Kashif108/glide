@@ -76,6 +76,18 @@ How far the transition had got on its first moving frame, in ms of the transitio
 
 Pages pushed through the Pages API start their animation in the middle of a frame. The ticker then counts from that frame, and the page is built in that same frame (about 40 ms on the Moto), so without the fix the first moving frame is already 50 ms in. The Moto's first step reads 11 ms rather than 16.7 because the fix takes its frame period from the refresh rate the phone reports (90 Hz), not the 60 Hz it actually runs at.
 
+### Building the page while the finger is down (glide_router, 2026-12-04)
+
+`NavLink` / `nav.prefetch` push the route held: built and laid out offstage on pointer-down, started on the tap. Measured by pushing the heavy page with glide_router's transition plainly, then prefetched 100 ms before the push (a touch-down's head start), ten pushes each, three runs. Times in ms, moto g06 power.
+
+| Run | Tap to first motion, plain | ... prefetched | Slowest build in the push, plain | ... prefetched |
+|---|---|---|---|---|
+| 1 | 41 | **23** | 28 | **4** |
+| 2 | 65 | **34** | 46 | **8** |
+| 3 | 66 | **29** | 44 | **6** |
+
+The page's build moves out of the push into the press; the push itself only paints. How much head start a real tap gives depends on the user; `NavLink` uses whatever it gets, and still works (as a plain push) with none.
+
 ### Deep stacks (same app, 2026-12-04)
 
 The pages underneath are the same heavy, non-const page as the one pushed (go_router builds each page from its path parameters, so its builders can't be const). For stacks of 1, 5 and 10 pages, ten pushes and pops of one more page were timed. "Rebuilds" counts how often the pages underneath were built again per push and pop. Medians of three runs; times in ms.

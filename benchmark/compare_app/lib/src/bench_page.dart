@@ -23,6 +23,13 @@ int pageBuilds = 0;
 /// was skipped over.
 void Function(double ms)? onFirstStep;
 
+/// Started at a push; a page's first moving frame reports how long after
+/// it came ([onFirstMotion]).
+final Stopwatch pushClock = Stopwatch();
+
+/// Milliseconds from the push to the page's first moving frame.
+void Function(double ms)? onFirstMotion;
+
 /// When set, a new page also reports its first frames as `stamp:ms`
 /// pairs: the frame's vsync time and how far the transition had got.
 void Function(String frames)? onFrameTrace;
@@ -100,6 +107,7 @@ class _BenchPageState extends State<BenchPage> {
       }
       if (t > 0 && t < 1 && onFrameTrace == null) {
         report(t * ms);
+        onFirstMotion?.call(pushClock.elapsedMicroseconds / 1000);
         return;
       }
       if (t > 0 && t < 1 && trace.length == 1) report(t * ms);

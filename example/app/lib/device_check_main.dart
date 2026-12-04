@@ -22,6 +22,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:glide_router/glide_router.dart';
+import 'package:profile_api/profile_api.dart';
 
 import 'main.dart';
 
@@ -48,6 +49,8 @@ Future<void> _run() async {
     await _tabs();
     await _sharedElements();
     if (_android) await _predictiveBack();
+    if (_android) await _backClosesSheetOverTab();
+    if (_android) await _tapRightAfterBack();
   } catch (error, stack) {
     _check('no exception', false, '$error\n$stack');
   }
@@ -249,6 +252,55 @@ Future<void> _gesture(String method, [Object? arguments]) {
     (_) => done.complete(),
   );
   return done.future;
+}
+
+/// A sheet opened above the tabs, over a tab's page: Android back closes
+/// the sheet, not the page under it.
+Future<void> _backClosesSheetOverTab() async {
+  await _tap('Gallery');
+  await _wait(1200);
+  await _tap('Fluid showcase');
+  await _wait(1200);
+  _check(
+    'sheet over tab: a page open in the gallery tab',
+    _nav.visibleStack.routes.length == 2,
+  );
+  unawaited(_nav.push(const EditProfileRoute()));
+  await _wait(1200);
+  _check(
+    '... the sheet opens above the tabs',
+    _visible('Weekly summary email'),
+  );
+  await _backGesture(0.5);
+  await _gesture('commitBackGesture');
+  await _wait(1200);
+  _check('... back closes the sheet', !_visible('Weekly summary email'));
+  _check(
+    '... and leaves the tab page open',
+    _nav.visibleStack.routes.length == 2,
+  );
+  await _edgeSwipe();
+  await _wait(1200);
+  await _tap('Home');
+  await _wait(1200);
+}
+
+/// Right after a back gesture is let go, the page underneath takes taps
+/// while the closing page is still animating out.
+Future<void> _tapRightAfterBack() async {
+  await _tap('Activity 1');
+  await _wait(1200);
+  await _backGesture(0.5);
+  await _gesture('commitBackGesture');
+  await _wait(32); // two frames into the closing animation
+  await _tap('Gallery');
+  await _wait(1200);
+  _check(
+    'a tap right after back reaches the page underneath',
+    _visible('Transition gallery'),
+  );
+  await _tap('Home');
+  await _wait(1200);
 }
 
 /// Shared element flights on screen now.

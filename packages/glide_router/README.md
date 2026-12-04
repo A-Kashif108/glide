@@ -82,6 +82,19 @@ Every way a route can close completes its `push` exactly once: `pop(value)`, bac
 
 Back goes to the open tab (or running flow) first, then outwards; at the root of another tab it returns to the first tab before leaving the app. Predictive back never acts on a hidden tab.
 
+## Fast, and never in the way
+
+- **Built before the tap lands.** `NavLink` starts building its route's page as the finger goes down; the tap then only starts the transition. On a low-end phone that took the slowest frame of a push from about 45 ms to under 10 (see `docs/benchmarks`). For your own widgets, `context.nav.prefetch(route)` returns a handle to `push()` or `cancel()`.
+
+  ```dart
+  NavLink(route: ProfileRoute(userId: user.id), child: UserTile(user))
+  ```
+
+- **Input is never blocked.** A back swipe or Android back can catch a page while it is still arriving and send it back from where it is. Once a back gesture is let go, the page underneath takes taps at once.
+- **Screens know where they are.** `RouteActivity.of(context)` (or `listenableOf`, which rebuilds nothing) says whether the page is entering, active, covered or leaving. Wait for `RouteActivity.whenActive(context)` before heavy work, so it stays out of the transition.
+- **Deep stacks stay light.** With `NavController(releaseCovered: true)`, pages more than one below the top let go of their widgets until they are about to show again. Scroll positions are kept; other widget state isn't, so keep what matters in your models. Register a route with `keepBuilt: true` to keep it built anyway.
+- **Pages underneath don't rebuild.** Each route's page is built once; pushing or popping other routes doesn't rebuild it.
+
 ## Without a BuildContext, and in tests
 
 `NavController` is a `Nav`: blocs and services can push onto whatever the user is looking at. Tests use `FakeNav` from `package:glide_router/testing.dart`:

@@ -180,7 +180,9 @@ Future<void> _run(String name, int round) async {
   start.stop();
   await _wait(500);
 
-  const bool all = _parts != 'animated' && _parts != 'trace';
+  const bool all =
+      _parts != 'animated' && _parts != 'trace' && _parts != 'prefetch';
+  const bool animatedPasses = _parts != 'prefetch';
 
   // Without animation, on heavy pages and then on light ones.
   lightPages = false;
@@ -193,29 +195,30 @@ Future<void> _run(String name, int round) async {
   final Map<String, Object?> deep = all ? await _deep(subject) : {};
 
   // With each router's default animation, then all with the same one.
-  final Map<String, Object?> platform = await _animated(
-    subject,
-    round,
-    Motion.platform,
-  );
-  final Map<String, Object?> same = await _animated(
-    subject,
-    round,
-    Motion.same,
-  );
+  final Map<String, Object?> platform = !animatedPasses
+      ? {}
+      : await _animated(subject, round, Motion.platform);
+  final Map<String, Object?> same = !animatedPasses
+      ? {}
+      : await _animated(subject, round, Motion.same);
   // The same again without keeping a slow first frame out of the clock,
   // to see what that does.
   RouteTransition.skipSlowFirstFrame = false;
-  final Map<String, Object?> sameNoCatchUp = await _animated(
-    subject,
-    round,
-    Motion.same,
-  );
+  final Map<String, Object?> sameNoCatchUp = !animatedPasses
+      ? {}
+      : await _animated(subject, round, Motion.same);
   RouteTransition.skipSlowFirstFrame = true;
+
+  // glide_router only: the same heavy page pushed plainly, and built ahead
+  // (prefetched 100 ms before the push, as a finger's touch-down would).
+  final Map<String, Object?> prefetch = subject is _Glide
+      ? await _prefetchPass(subject, round)
+      : {};
 
   _log({
     'router': name,
     'round': round,
+    if (prefetch.isNotEmpty) 'prefetch': prefetch,
     'setup_ms': _round(setup.elapsedMicroseconds / 1000),
     'start_ms': _round(start.elapsedMicroseconds / 1000),
     'heavy': heavy,
@@ -314,6 +317,68 @@ Future<Map<String, Object?>> _animated(
     'first_step_p50': _percentile(steps, 0.5),
     'first_step_p90': _percentile(steps, 0.9),
   };
+}
+
+/// Pushes onto the heavy page with glide_router's transition, plainly and
+/// prefetched: time from the push to the first moving frame, how far that
+/// frame had got, and the slowest frame build in the push's first 300 ms.
+Future<Map<String, Object?>> _prefetchPass(_Glide glide, int round) async {
+  motion = Motion.platform;
+  lightPages = false;
+  final Map<String, Object?> out = {};
+  for (final bool ahead in [false, true]) {
+    final List<double> toMotion = [];
+    final List<double> steps = [];
+    final List<double> worst = [];
+    onFirstStep = steps.add;
+    onFirstMotion = toMotion.add;
+    for (int i = 0; i < _animatedCount; i++) {
+      final int k = (i * 43 + round * 3) % 500;
+      final int id = 40000 + (ahead ? 100 : 0) + i;
+      NavPrefetch<void>? waiting;
+      if (ahead) {
+        waiting = glide.nav.prefetch(glideRoute(k, id));
+        await _wait(100);
+      }
+      final int first = _frameNumber() + 1;
+      pushClock
+        ..reset()
+        ..start();
+      if (waiting != null) {
+        unawaited(waiting.push());
+      } else {
+        glide.push(k, id);
+      }
+      await _wait(300);
+      final int last = _frameNumber();
+      await _wait(600);
+      worst.add(_worstBuild(first, last));
+      await _time(glide.pop, gone: (k, id));
+      await _wait(300);
+    }
+    await _wait(1500);
+    _timings.clear();
+    out[ahead ? 'ahead' : 'plain'] = {
+      'to_motion_p50': _percentile(toMotion, 0.5),
+      'to_motion_p90': _percentile(toMotion, 0.9),
+      'first_step_p50': _percentile(steps, 0.5),
+      'worst_build_p50': _percentile(worst, 0.5),
+      'worst_build_p90': _percentile(worst, 0.9),
+    };
+  }
+  onFirstStep = null;
+  onFirstMotion = null;
+  motion = Motion.none;
+  return out;
+}
+
+double _worstBuild(int first, int last) {
+  double worst = 0;
+  for (final FrameTiming t in _timings) {
+    if (t.frameNumber < first || t.frameNumber > last) continue;
+    worst = math.max(worst, t.buildDuration.inMicroseconds / 1000);
+  }
+  return worst;
 }
 
 /// Push, pop and link timings without animation, with the frames' build
