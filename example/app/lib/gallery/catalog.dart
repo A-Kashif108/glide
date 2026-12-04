@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint_shaders/waypoint_shaders.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:glide_shaders/glide_shaders.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 
 /// One entry in the gallery.
 class CatalogEntry {

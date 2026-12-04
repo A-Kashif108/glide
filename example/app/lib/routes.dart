@@ -1,7 +1,7 @@
 import 'package:feature_home/feature_home.dart';
 import 'package:flutter/material.dart';
+import 'package:glide_router/glide_router.dart';
 import 'package:session_api/session_api.dart';
-import 'package:waypoint/waypoint.dart';
 
 import 'gallery/demo_options.dart';
 import 'gallery/demo_screen.dart';
@@ -47,7 +47,7 @@ class PagesApiRoute extends NavRoute<void> {
 /// The app's own routes: the shell, the gallery and signing in. Features
 /// bring their own modules.
 ///
-/// Links (`waypoint://example/...` on the phones):
+/// Links (`glide://example/...` on the phones):
 /// `/home`, `/gallery`, `/gallery/demo?preset=zoom`, `/gallery/fluid`,
 /// `/gallery/presentations`, `/gallery/log`, and the features' `/profile`,
 /// `/profile/edit` and `/send`.

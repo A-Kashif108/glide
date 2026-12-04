@@ -11,4 +11,4 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  waypoint:
+  glide_router:

@@ -1,14 +1,14 @@
-name: waypoint_workspace
-description: Monorepo for the waypoint navigation packages (working name) and the multi-module example app.
+name: glide_workspace
+description: Monorepo for the glide navigation packages and the multi-module example app.
 publish_to: none
 
 environment:
   sdk: ^3.9.0
 
 workspace:
-  - packages/waypoint_transitions
-  - packages/waypoint
-  - packages/waypoint_shaders
+  - packages/glide_transitions
+  - packages/glide_router
+  - packages/glide_shaders
   - example/app
   - example/features/home
   - example/features/profile

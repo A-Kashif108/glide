@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 /// A finished payment.
 @immutable

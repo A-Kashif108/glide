@@ -4,9 +4,9 @@ import 'package:feature_home/feature_home.dart';
 import 'package:feature_payments/feature_payments.dart';
 import 'package:feature_profile/feature_profile.dart';
 import 'package:flutter/material.dart';
+import 'package:glide_router/glide_router.dart';
+import 'package:glide_shaders/glide_shaders.dart';
 import 'package:session_api/session_api.dart';
-import 'package:waypoint/waypoint.dart';
-import 'package:waypoint_shaders/waypoint_shaders.dart';
 
 import 'routes.dart';
 
@@ -61,7 +61,7 @@ class _ExampleAppState extends State<ExampleApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'waypoint example',
+      title: 'glide example',
       // Navigation comes back after the system kills the app in the
       // background: every open route with a RouteLink is saved.
       restorationScopeId: 'app',

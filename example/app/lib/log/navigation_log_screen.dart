@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 
 /// Shows [NavigationMonitor]'s recent events, newest first, as they arrive:
 /// where each route went, on which navigator, why it closed, how long each

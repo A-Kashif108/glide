@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 /// Whether the user is signed in. Listenable, so guards can be re-checked
 /// when it changes (`NavController(refreshGuards: session)`).

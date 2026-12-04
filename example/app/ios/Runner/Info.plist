@@ -29,7 +29,7 @@
 			<string>dev.example.exampleApp</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>waypoint</string>
+				<string>glide</string>
 			</array>
 		</dict>
 	</array>

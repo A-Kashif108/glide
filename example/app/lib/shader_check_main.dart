@@ -27,8 +27,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:waypoint/waypoint.dart';
-import 'package:waypoint_shaders/waypoint_shaders.dart';
+import 'package:glide_router/glide_router.dart';
+import 'package:glide_shaders/glide_shaders.dart';
 
 import 'gallery/demo_options.dart';
 import 'main.dart';

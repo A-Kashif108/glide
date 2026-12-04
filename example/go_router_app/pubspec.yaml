@@ -1,5 +1,5 @@
 name: go_router_example
-description: waypoint_transitions inside a go_router app, without the waypoint router - the on-ramp for apps that keep go_router.
+description: glide_transitions inside a go_router app, without the glide router - the on-ramp for apps that keep go_router.
 publish_to: none
 version: 1.0.0+1
 resolution: workspace
@@ -12,7 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   go_router: ^17.2.3
-  waypoint_transitions:
+  glide_transitions:
 
 dev_dependencies:
   flutter_test:

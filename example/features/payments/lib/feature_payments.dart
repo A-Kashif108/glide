@@ -4,8 +4,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:glide_router/glide_router.dart';
 import 'package:payments_api/payments_api.dart';
-import 'package:waypoint/waypoint.dart';
 
 /// Registers the payments routes.
 ///

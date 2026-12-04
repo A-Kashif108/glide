@@ -5,11 +5,11 @@ import 'package:feature_home/feature_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glide_router/glide_router.dart';
+import 'package:glide_router/testing.dart';
 import 'package:payments_api/payments_api.dart';
 import 'package:profile_api/profile_api.dart';
 import 'package:session_api/session_api.dart';
-import 'package:waypoint/testing.dart';
-import 'package:waypoint/waypoint.dart';
 
 late NavController nav;
 
@@ -301,7 +301,7 @@ void main() {
       'flutter/navigation',
       const JSONMethodCodec().encodeMethodCall(
         const MethodCall('pushRouteInformation', {
-          'location': 'waypoint://example/send',
+          'location': 'glide://example/send',
         }),
       ),
       (_) {},

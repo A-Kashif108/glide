@@ -3,9 +3,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:glide_router/glide_router.dart';
 import 'package:payments_api/payments_api.dart';
 import 'package:profile_api/profile_api.dart';
-import 'package:waypoint/waypoint.dart';
 
 /// The home tab's root.
 class HomeRoute extends NavRoute<void> {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 
 /// A nested, declarative Navigator: the stack is a list in state, and each
 /// entry becomes a [TransitionPage].

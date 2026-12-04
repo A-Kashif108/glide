@@ -23,10 +23,9 @@ import 'dart:ui' show FramePhase;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-
+import 'package:glide_router/glide_router.dart';
+import 'package:glide_shaders/glide_shaders.dart';
 import 'package:profile_api/profile_api.dart';
-import 'package:waypoint/waypoint.dart';
-import 'package:waypoint_shaders/waypoint_shaders.dart';
 
 import 'gallery/catalog.dart';
 import 'gallery/demo_options.dart';

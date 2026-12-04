@@ -11,6 +11,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  waypoint:
+  glide_router:
   profile_api:
   payments_api:

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 /// The tab bar around the app's top-level sections ([NavTabs], declared
 /// with `addTabs` in routes.dart). Each tab keeps its own stack; pages

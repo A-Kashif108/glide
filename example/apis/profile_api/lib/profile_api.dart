@@ -4,7 +4,7 @@
 /// behind it can change freely.
 library;
 
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 /// The signed-in user's profile.
 class ProfileRoute extends NavRoute<void> {

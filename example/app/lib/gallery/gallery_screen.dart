@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 import '../routes.dart';
 import 'catalog.dart';

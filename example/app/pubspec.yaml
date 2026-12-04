@@ -1,5 +1,5 @@
 name: example_app
-description: App shell that composes feature modules to exercise waypoint.
+description: App shell that composes feature modules to exercise glide_router.
 publish_to: none
 version: 1.0.0+1
 resolution: workspace
@@ -11,9 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  waypoint:
-  waypoint_transitions:
-  waypoint_shaders:
+  glide_router:
+  glide_transitions:
+  glide_shaders:
   feature_home:
   feature_profile:
   feature_payments:

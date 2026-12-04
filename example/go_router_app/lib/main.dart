@@ -1,9 +1,9 @@
-// waypoint_transitions in a go_router app: transitions, presentations and
-// navigation events, with go_router doing the routing. No waypoint router.
+// glide_transitions in a go_router app: transitions, presentations and
+// navigation events, with go_router doing the routing. No glide router.
 
 import 'package:flutter/material.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 import 'package:go_router/go_router.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 void main() {
   NavigationMonitor.logToConsole();

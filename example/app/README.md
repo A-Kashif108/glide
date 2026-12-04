@@ -1,6 +1,6 @@
 # example_app
 
-App shell for testing waypoint across feature modules.
+App shell for testing glide_router across feature modules.
 
 ```
 example/
@@ -10,7 +10,7 @@ example/
   features/home/        # HomeModule; opens profile and payments through their contracts
   features/profile/     # ProfileModule; builds profile_api's routes
   features/payments/    # PaymentsModule; the send-money flow
-  go_router_app/        # waypoint_transitions inside a go_router app, no waypoint router
+  go_router_app/        # glide_transitions inside a go_router app, no glide router
 ```
 
 Features never import each other, only contract packages. `lib/main.dart` (`createNav`) is the one place that lists every module.

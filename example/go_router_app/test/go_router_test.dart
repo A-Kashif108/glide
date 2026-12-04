@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 import 'package:go_router/go_router.dart';
 import 'package:go_router_example/main.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
 
 void main() {
   late GoRouter router;

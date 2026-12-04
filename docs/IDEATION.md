@@ -6,7 +6,7 @@ The design doc for the package, written before any API exists. Sections are kept
 - **Proposals** are the recommended design. Names and code in them are provisional sketches, not a committed API.
 - **Open questions** still need an answer.
 
-`waypoint` / `waypoint_transitions` are working names.
+Package names (decided 2026-12-04): `glide_router` (the router), `glide_transitions` (the engine) and `glide_shaders` (the shader add-on).
 
 ---
 
@@ -37,7 +37,7 @@ Decided 2026-12-02.
 
 **Goal:** prove that one transition definition can drive any route, in any Navigator, under any input (time, spring, finger, system back), with both pages animating and no dropped frames.
 
-**Package:** `packages/waypoint_transitions`. It has no dependency on the router or on go_router.
+**Package:** `packages/glide_transitions`. It has no dependency on the router or on go_router.
 
 ### Exit criteria
 
@@ -73,7 +73,7 @@ M1 is done when the example app shows all of these and tests cover them:
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | Works everywhere | **Done.** Tested with `Navigator.push`, the Pages API and go_router. The example app uses `Navigator.push` and the Pages API (and, since M2, the waypoint router, itself built on the Pages API); `example/go_router_app` shows go_router, with its own tests. |
+| 1 | Works everywhere | **Done.** Tested with `Navigator.push`, the Pages API and go_router. The example app uses `Navigator.push` and the Pages API (and, since M2, the glide router, itself built on the Pages API); `example/go_router_app` shows go_router, with its own tests. |
 | 2 | Both pages animate | **Done**, including over a plain `MaterialPageRoute`. Limits: a *foreign* route underneath whose result type is incompatible with ours (e.g. `MaterialPageRoute<int>` under a `<String>` route) stays still, because Flutter's own hand-over checks the type; between our own routes it always works. A route with `fullscreenDialog: true` doesn't animate the page underneath and can't be swiped or predictive-backed (Flutter semantics). |
 | 3 | Any transition is interactive | **Done.** A full-page swipe or drag-to-dismiss gives way to a scrollable on the same axis until it reaches its edge, then the same drag moves the page (a list at the top closes its sheet; pushing the page back returns the drag to the list). Limit: a scrollable with explicit `ClampingScrollPhysics`/`BouncingScrollPhysics` isn't held still while the page is pulled. Checked on the iPhone: dragging a sheet's grid down closes the sheet. |
 | 4 | Predictive back | **Done**, in tests (through the same engine messages Flutter's own tests use, including nested navigators) and on the moto g06 power (Android 15, gesture navigation): the system back gesture drives the blob page and the stacked sheet, cancels back to rest, and commits; the log reports `by predictiveBack`. The device check found a bug the tests couldn't: a drag recognizer alone in the gesture arena won as soon as the finger landed, so the touch Android cancels to start its back gesture began (and ended) a drag that blocked predictive back. Drags now start only past the threshold. |
@@ -94,7 +94,7 @@ M4 is done when the example app shows all of these and tests cover them:
 1. **Shared elements.** A `SharedElement(tag:)` on two pages flies between them on push and pop, following the route's progress, so swipe-back and predictive back drive it and it can fly halfway and back. It flies across navigators (a tab's page to a page above the tabs, a page to a sheet), morphs size, corner radius and colour, and is drawn in the overlay of the navigator the new page opens in (a flight inside a tab stays under the tab bar). Every ending leaves no flight behind and both ends visible, with exactly one copy on screen at the first and last frame: completed, gesture cancelled, pop mid-push, a push mid-flight, a link replacing the stack, a guard closing the route, the navigator disposed, reduced motion (no flight). Works with go_router too. Checked on both phones, with frame times with and without a flight. Tab-to-tab switches don't fly (yet).
 2. **Container transform into a surface** (gap G3): a widget grows into a sheet or dialog.
 3. **Phase B presets:** flip, door, carousel, cube (moved into the package, keeping its catalogue id), wipe, depth parallax, blur scrim; each tested at 0, 0.5 and 1 like Phase A, and benchmarked.
-4. **Shader add-on package** (`waypoint_shaders`, so apps that don't use shaders don't ship them): dissolve, ripple, pixelate, page curl, glitch, with a fallback where shader filters aren't supported; checked on both phones.
+4. **Shader add-on package** (`glide_shaders`, so apps that don't use shaders don't ship them): dissolve, ripple, pixelate, page curl, glitch, with a fallback where shader filters aren't supported; checked on both phones.
 
 Status (2026-12-04): **done.** Parts 1 to 4 are built, covered by tests and checked on both phones:
 
@@ -108,10 +108,10 @@ Status (2026-12-04): **done.** Parts 1 to 4 are built, covered by tests and chec
 app shell + feature packages
         │
         ▼
-waypoint                  typed routes, modules, flows, tabs, guards, deep links   (M2+)
+glide_router              typed routes, modules, flows, tabs, guards, deep links   (M2+)
         │ depends on
         ▼
-waypoint_transitions      transition model, drivers, gestures, Route/Page classes  (M1)
+glide_transitions         transition model, drivers, gestures, Route/Page classes  (M1)
         │
         ▼
 Flutter Navigator / Overlay
@@ -321,7 +321,7 @@ MaterialApp.router(routerConfig: nav.routerConfig);
 - **Tabs** (`NavTabs`): a stack per tab, created on first show, kept with its state while hidden (offstage, tickers off); switches play any `RouteTransition` (fade-through by default); reselecting goes to the tab's root; back returns to the first tab before leaving. Found on the Moto and fixed: a tab Navigator at its root made Android stop sending back presses (Navigators ignore a `PopScope` when telling the platform whether they handle back); `NavTabs` now answers for itself. Also fixed for go_router apps: predictive back could close a page in a hidden tab.
 - **Flows** (`NavFlow`, `addFlow`): a nested stack that closes as a whole with a typed result; back on the first step leaves it.
 - **Back:** offered to the visible stack first (open tab, running flow), then outwards, through each Navigator's `maybePop` (so `PopScope` works).
-- **Without a context:** `NavController` is a `Nav` acting on the visible stack. **Tests:** `FakeNav` and `missingRoutes` in `package:waypoint/testing.dart`.
+- **Without a context:** `NavController` is a `Nav` acting on the visible stack. **Tests:** `FakeNav` and `missingRoutes` in `package:glide_router/testing.dart`.
 - **Observability:** our routes report themselves; every router Navigator also gets a monitor observer (for `showDialog` and other foreign routes); tab switches are `TabSelected` events; stacks name their Navigators (`root`, `HomeRoute tab`, `SendMoneyFlow flow`).
 
 ### Built in M3 so far (2026-12-03)
@@ -360,16 +360,16 @@ routes.addTabs<ShellRoute>(tabs: (_) => const [HomeRoute(), GalleryRoute()],
 - **Guards** can push their own routes and wait (sign in, then continue). Redirect loops fail naming the routes. `refreshGuards` re-checks open routes: a route no longer allowed closes with everything above it (pushes complete with null), and a redirect opens. Raw `Navigator.push` routes aren't guarded. `GuardDecided` events.
 - **Links** build the stack behind them through `parent` (a tab root opens that tab). Literal segments beat parameters. Every route in the chain passes its guards. A link replaces what is open, like go_router's `go`: closed routes' pushes complete with null, and `PopScope` isn't consulted. Unknown or malformed links (a throwing `decode`) go to `onUnknownLink` and never throw. A newer link wins over one still waiting. `LinkOpened` events name the matched pattern, never the link (which may carry tokens). `linkTo` encodes a route. Cold start (launch link) and warm (`pushRouteInformation`) arrive through `Router`; platforms that send the whole custom-scheme URI are handled.
 - **Lazy modules** list the route types others open (`routeTypes`); a module's private routes needn't be listed. `isRegistered` and `missingRoutes` count declared types. With 50 lazy modules, startup runs one `register` (the eager one): tested by count. A link registers the lazy modules when no registered link matches. `ModuleChanged` events.
-- **Example:** `session_api` (Session, `SignInRoute`, `requireSignIn`); profile is guarded; payments is lazy; links for every main screen on the `waypoint://example/...` scheme (Android intent filter, iOS URL type).
+- **Example:** `session_api` (Session, `SignInRoute`, `requireSignIn`); profile is guarded; payments is lazy; links for every main screen on the `glide://example/...` scheme (Android intent filter, iOS URL type).
 
 ### M3, still to do
 
-- ~~Check links on the phones~~ **Done** (2026-12-03; the iPhone also checked `/send`, which registers the lazy payments module, and a link replacing the running flow). moto g06 power: cold and warm (`adb shell am start -d waypoint://example/...`), back through the built stack, a link registering the lazy payments module, a link replacing the running flow. iPhone 16 Pro (iOS 27): cold and warm (`devicectl ... --payload-url`). The device checks found and fixed: a startup crash (the log scheduled with Flutter before `runApp`), sheets following the phone's dark mode in a light app (`PresentationTheme`), and a closing flow reporting its step as popped. **iOS 27 needs a host bridge:** Flutter 3.35 delivers links from the app delegate, which UIScene apps never receive, so the example's `LinkSceneDelegate` (`ios/Runner/AppDelegate.swift`) forwards them, retrying until the router takes them (on a cold start it isn't listening yet). Expect to drop it when Flutter handles scene links itself.
+- ~~Check links on the phones~~ **Done** (2026-12-03; the iPhone also checked `/send`, which registers the lazy payments module, and a link replacing the running flow). moto g06 power: cold and warm (`adb shell am start -d glide://example/...`), back through the built stack, a link registering the lazy payments module, a link replacing the running flow. iPhone 16 Pro (iOS 27): cold and warm (`devicectl ... --payload-url`). The device checks found and fixed: a startup crash (the log scheduled with Flutter before `runApp`), sheets following the phone's dark mode in a light app (`PresentationTheme`), and a closing flow reporting its step as popped. **iOS 27 needs a host bridge:** Flutter 3.35 delivers links from the app delegate, which UIScene apps never receive, so the example's `LinkSceneDelegate` (`ios/Runner/AppDelegate.swift`) forwards them, retrying until the router takes them (on a cold start it isn't listening yet). Expect to drop it when Flutter handles scene links itself.
 - ~~State restoration~~ **Done** (2026-12-03). The Router saves the stacks (each route as its link, the open tab, each tab's stack) and restores them into a fresh controller; restored routes pass their guards again (a route no longer allowed stays closed, with nothing above it); a stack is saved up to its first route without a `RouteLink`; flows restart at their first step. Apps opt in with `restorationScopeId`. Tested with `restartAndRestore` (a fresh controller each time); checked on the moto g06 power by killing the process in the background (`am kill`) and relaunching: Home → Profile → Edit sheet came back. **Not working on iOS 27 with Flutter 3.35:** with a restoration identifier on the Flutter view and the app delegate's opt-in, the iPhone 16 Pro still relaunched fresh after the app was backgrounded and its process killed. Flutter's restoration data rides on UIKit's per-view-controller restoration, which scene-based apps (required on iOS 27) don't use; bridging it would need Flutter's private engine API. Revisit when Flutter supports scene restoration (iOS rarely kills apps, so the cost is low meanwhile).
 
 ### Transitions across modules (works today)
 
-Nothing in `waypoint_transitions` depends on where a screen's code lives:
+Nothing in `glide_transitions` depends on where a screen's code lives:
 
 - **The origin is a plain `Rect`.** A feature hands up the tapped widget's screen rect, so no widget or type crosses the module boundary.
 - **Exit halves attach to the route below,** whatever module or route type it came from.
@@ -402,7 +402,7 @@ These are hypotheses to measure, not claims.
 ## 7. Interop and adoption
 
 - **The transitions package is the on-ramp.** It ships `Page`, `Route` and `PageTransitionsBuilder` types, so an existing go_router app can adopt the animations without touching its routing. go_router is a dependency of the example app only.
-- **Router migration is per app** (decision 12). A go_router → waypoint migration guide ships with M5. Typed routes keep the switch mostly mechanical.
+- **Router migration is per app** (decision 12). A go_router → glide_router migration guide ships with M5. Typed routes keep the switch mostly mechanical.
 
 ## 8. Non-goals for v1
 
@@ -410,7 +410,7 @@ These are hypotheses to measure, not claims.
 - Code generation.
 - A dependency injection container or a state management solution. Only lifecycle hooks are provided.
 - Replacing Flutter's Navigator with a custom stack renderer.
-- Running go_router and waypoint side by side in one app.
+- Running go_router and glide_router side by side in one app.
 - Android Play Store deferred components.
 
 ## 9. Roadmap
@@ -421,7 +421,7 @@ These are hypotheses to measure, not claims.
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power (back key, predictive back, tabs, flow) and the iPhone 16 Pro (`lib/device_check_main.dart`: 20 scripted checks of edge swipes in tabs, sheets and flows, all passing; 3 frames over the 8.3 ms budget in 14 transitions). |
 | M3 | Guards, deep links, lazy modules, state restoration. **Done** (2026-12-03): guards, links, lazy modules and restoration, checked on the phones (links on both; restoration on Android; restoration on iOS 27 needs Flutter's scene support). |
-| M4 | Animation phases B and C, shared elements, shader add-on package. **Done** (2026-12-04): shared elements, the container transform (G3), the expressive presets and `waypoint_shaders`, checked and benchmarked on both phones (see §2a). |
+| M4 | Animation phases B and C, shared elements, shader add-on package. **Done** (2026-12-04): shared elements, the container transform (G3), the expressive presets and `glide_shaders`, checked and benchmarked on both phones (see §2a). |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
 | Later | Web URL sync, pinch-to-close, optional code generator. |
 

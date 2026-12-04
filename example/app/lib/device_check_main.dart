@@ -21,7 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:waypoint/waypoint.dart';
+import 'package:glide_router/glide_router.dart';
 
 import 'main.dart';
 

@@ -1,11 +1,11 @@
-/// Profile feature module. Depends on the waypoint packages, never on
+/// Profile feature module. Depends on the glide packages, never on
 /// another feature.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:glide_router/glide_router.dart';
 import 'package:profile_api/profile_api.dart';
 import 'package:session_api/session_api.dart';
-import 'package:waypoint/waypoint.dart';
 
 /// Registers the profile routes: everything in `profile_api`, plus routes
 /// private to this feature.

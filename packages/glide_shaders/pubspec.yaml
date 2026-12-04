@@ -1,0 +1,27 @@
+name: glide_shaders
+description: Shader transitions (dissolve, ripple, pixelate, glitch, page curl) for glide_transitions. A separate package so apps that don't use shaders don't ship them.
+version: 0.0.1
+# Working name. Remove publish_to once the final name is chosen and the package is ready.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  glide_transitions:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  shaders:
+    - shaders/dissolve.frag
+    - shaders/ripple.frag
+    - shaders/pixelate.frag
+    - shaders/glitch.frag
+    - shaders/page_curl.frag

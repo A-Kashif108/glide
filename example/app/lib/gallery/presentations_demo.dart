@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 
 /// Sheets, dialogs, side panels, popovers and covers, all pushed as routes:
 /// each returns a result, closes with back and predictive back, and shows

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:waypoint_transitions/waypoint_transitions.dart';
+import 'package:glide_transitions/glide_transitions.dart';
 
 /// Every fluid transition: pages that grow out of the tapped widget as a
 /// blob, morph out of a card, swipe in as liquid, drip or fill.
