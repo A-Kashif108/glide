@@ -95,6 +95,41 @@ class FakeNav implements Nav {
       pop();
     }
   }
+
+  /// Every route prefetched, in order.
+  final List<NavRoute<Object?>> prefetched = [];
+
+  @override
+  NavPrefetch<R> prefetch<R>(
+    NavRoute<R> route, {
+    Rect? origin,
+    RouteTransition? transition,
+    NavLevel? level,
+  }) {
+    prefetched.add(route);
+    return _FakePrefetch<R>(this, route, origin);
+  }
+}
+
+class _FakePrefetch<R> implements NavPrefetch<R> {
+  _FakePrefetch(this.nav, this.route, this.origin);
+
+  final FakeNav nav;
+  @override
+  final NavRoute<R> route;
+  final Rect? origin;
+
+  @override
+  bool isPending = true;
+
+  @override
+  Future<R?> push() {
+    isPending = false;
+    return nav.push(route, origin: origin);
+  }
+
+  @override
+  void cancel() => isPending = false;
 }
 
 class _FakeEntry {

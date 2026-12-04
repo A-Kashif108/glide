@@ -198,7 +198,10 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     super.didChangePrevious(previousRoute);
   }
 
+  RouteTransitionMixin<dynamic>? _next;
+
   void _trackNext(Route<dynamic>? next) {
+    _next = next is RouteTransitionMixin<dynamic> ? next : null;
     final bool flutterDelegates =
         next is ModalRoute<T> &&
         canTransitionTo(next) &&
@@ -553,6 +556,16 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   RouteActivity _computeActivity() {
     if (_popped || !isActive) return RouteActivity.leaving;
+    final RouteTransitionMixin<dynamic>? next = _next;
+    // A held route on top is invisible: this page is still the one in use.
+    final bool underHeld = next != null && next._holding && next.isActive;
+    if (underHeld) {
+      // Flutter shows a hidden route's animation as complete, so the
+      // secondary animation can't tell us anything here.
+      return controller!.isCompleted
+          ? RouteActivity.active
+          : RouteActivity.entering;
+    }
     if (!isCurrent) return RouteActivity.covered;
     // A finger holding the page: still the one in use until it lets go.
     if (_gestureActive) return RouteActivity.active;
@@ -567,6 +580,51 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   }
 
   bool _disposed = false;
+
+  // ----------------------------------------------------------------- holding
+
+  /// See [TransitionPage.hold]. Null: never held.
+  ValueListenable<bool>? get hold => null;
+
+  bool _holding = false;
+  bool _shownOnce = false;
+
+  /// Whether the route is built but held hidden, waiting to start.
+  bool get isHeld => _holding;
+
+  // A held route is offstage: built and laid out, not painted or hit
+  // tested. Others (a HeroController) setting offstage false wait for the
+  // hold to end.
+  @override
+  set offstage(bool value) => super.offstage = value || _holding;
+
+  // A held route mustn't take focus from the page still in use.
+  @override
+  bool get requestFocus => !_holding && super.requestFocus;
+
+  void _startHold() {
+    _holding = true;
+    offstage = true;
+    hold!.addListener(_holdChanged);
+  }
+
+  void _holdChanged() {
+    if (hold?.value ?? false) return;
+    hold?.removeListener(_holdChanged);
+    if (!_holding || _disposed || !isActive) return;
+    _holding = false;
+    // Offstage, it was already built and laid out: the transition starts
+    // from the next frame without building the page.
+    offstage = false;
+    _shownOnce = true;
+    _report(NavigationAction.push);
+    _startRun(forward: true, driver: _timedDriver);
+    if (SharedFlights.anyElements) SharedFlights.start(this, arriving: true);
+    controller!.forward();
+    _updateActivity();
+    final Route<dynamic>? below = _below;
+    if (below is RouteTransitionMixin<dynamic>) below._updateActivity();
+  }
 
   // --------------------------------------------------------- staying built
 
@@ -615,6 +673,15 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   TickerFuture didPush() {
+    if (hold?.value ?? false) {
+      _startHold();
+      final TickerFuture pushed = super.didPush();
+      // Still at the start until the hold ends.
+      controller!.stop();
+      _updateActivity();
+      return pushed;
+    }
+    _shownOnce = true;
     if (SharedFlights.anyElements) {
       // Lay the new page out once, unseen, at full progress, so shared
       // elements know where they land; fly from the next frame. A
@@ -641,6 +708,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   void didAdd() {
+    _shownOnce = true;
     _report(NavigationAction.add);
     super.didAdd();
     _updateActivity();
@@ -657,6 +725,14 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     // A drawer or persistent sheet inside the page closes first; the route
     // itself stays.
     if (willHandlePopInternally) return super.didPop(result);
+    if (_holding) {
+      // A prefetch dropped before it was ever shown: nothing to report or
+      // animate.
+      _popped = true;
+      final bool popped = super.didPop(result);
+      _updateActivity();
+      return popped;
+    }
     final PopCause cause =
         _popCause ?? (_barrierTouched ? PopCause.barrier : PopCause.code);
     _popCause = null;
@@ -709,7 +785,8 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     _disposed = true;
     _activity.dispose();
     SharedFlights.routeGone(this);
-    if (!_popped) _report(NavigationAction.remove);
+    hold?.removeListener(_holdChanged);
+    if (!_popped && _shownOnce) _report(NavigationAction.remove);
     _endRun(completed: false);
     if (_activeCoverers.remove(this)) _coverersChanged.value++;
     _abandonGesture();
@@ -942,6 +1019,7 @@ class TransitionPage<T> extends Page<T> {
     this.barrierDismissible,
     this.barrierColor,
     this.barrierLabel,
+    this.hold,
     super.key,
     super.name,
     super.arguments,
@@ -952,6 +1030,12 @@ class TransitionPage<T> extends Page<T> {
 
   /// The content.
   final Widget child;
+
+  /// While true at its push, the route is built and laid out but stays
+  /// hidden and still at the start of its transition; it starts when this
+  /// turns false. Routers use it to build a page while the finger is still
+  /// down, so the push's first frame doesn't have to.
+  final ValueListenable<bool>? hold;
 
   /// The transition that drives the page. Defaults to [presentation]'s.
   final RouteTransition? transition;
@@ -1021,6 +1105,9 @@ class _PageBasedTransitionRoute<T> extends PageRoute<T>
 
   @override
   bool get maintainState => keepBuilt ?? _page.maintainState;
+
+  @override
+  ValueListenable<bool>? get hold => _page.hold;
 
   @override
   bool get fullscreenDialog => _page.fullscreenDialog;

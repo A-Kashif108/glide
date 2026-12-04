@@ -100,6 +100,7 @@ class NavController implements Nav {
   /// above it on its stack (their pushes complete with null), and a
   /// redirect opens on that stack.
   void _recheckGuards() {
+    _cancelPrefetches();
     void recheck(NavStack stack) {
       for (int i = 1; i < stack._entries.length; i++) {
         final _Entry<Object?> entry = stack._entries[i];
@@ -208,6 +209,19 @@ class NavController implements Nav {
   void pop([Object? result]) => _visible.pop(result);
 
   @override
+  NavPrefetch<R> prefetch<R>(
+    NavRoute<R> route, {
+    Rect? origin,
+    RouteTransition? transition,
+    NavLevel? level,
+  }) => _visible.prefetch(
+    route,
+    origin: origin,
+    transition: transition,
+    level: level,
+  );
+
+  @override
   Future<bool> maybePop([Object? result]) => _handleBack(result);
 
   @override
@@ -235,6 +249,9 @@ class NavController implements Nav {
   /// A back press: offered to the visible stack first, then outwards. Each
   /// Navigator's `maybePop` respects `PopScope`.
   Future<bool> _handleBack([Object? result]) async {
+    // A page being built ahead isn't what back is for: drop it, and let the
+    // navigator catch up before going back as usual.
+    if (_cancelPrefetches()) await SchedulerBinding.instance.endOfFrame;
     for (NavStack? stack = visibleStack; stack != null; stack = stack.parent) {
       final NavigatorState? navigator = stack.navigatorKey.currentState;
       if (navigator != null && await navigator.maybePop(result)) return true;
@@ -262,6 +279,24 @@ class NavController implements Nav {
   }
 
   bool _reportScheduled = false;
+
+  /// Drops every waiting prefetch (before back, a link, a guard re-check).
+  /// Whether there was one.
+  bool _cancelPrefetches() {
+    bool any = false;
+    void cancel(NavStack stack) {
+      if (stack._prefetch != null) any = true;
+      stack._cancelPrefetch();
+      for (final _Entry<Object?> entry in [...stack._entries]) {
+        for (final NavStack child in [...entry.children.values]) {
+          cancel(child);
+        }
+      }
+    }
+
+    cancel(root);
+    return any;
+  }
 
   bool _disposed = false;
 

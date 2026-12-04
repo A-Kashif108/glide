@@ -171,6 +171,7 @@ extension _Links on NavController {
   /// Opens [uri]: see [NavController.openLink].
   Future<void> _openLink(Uri uri) async {
     final int run = ++_linkRun;
+    _cancelPrefetches();
     final (List<NavRoute<Object?>>, String)? resolved = _resolve(uri);
     final List<NavRoute<Object?>> chain;
     final String? pattern;

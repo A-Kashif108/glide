@@ -115,6 +115,12 @@ class _Entry<R> {
         ).._add(root);
       });
 
+  /// While true, the page is built but held hidden (a prefetch).
+  ValueNotifier<bool>? hold;
+
+  /// Whether the entry is a prefetch not opened yet.
+  bool get isHeld => hold?.value ?? false;
+
   Page<R>? _page;
 
   /// Built once and reused, so pushing or popping other routes never
@@ -129,6 +135,7 @@ class _Entry<R> {
     onPopInvoked: (bool didPop, R? value) {
       if (didPop) complete(value);
     },
+    hold: hold,
     child: _EntryScope(entry: this),
   );
 
@@ -163,6 +170,8 @@ class _Entry<R> {
     // A released page has no screen left to tell us it went.
     if (!_mounted) _uncount();
     complete(null);
+    hold?.dispose();
+    hold = null;
     for (final NavStack child in children.values) {
       child.dispose();
     }

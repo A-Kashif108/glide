@@ -41,21 +41,45 @@ class NavStack extends ChangeNotifier {
   /// The stack this one is nested in.
   NavStack? get parent => _host?.stack;
 
-  /// The routes, bottom first.
+  /// The routes, bottom first (a prefetch not opened yet isn't one).
   List<NavRoute<Object?>> get routes => [
-    for (final _Entry<Object?> e in _entries) e.route,
+    for (final _Entry<Object?> e in _entries)
+      if (!e.isHeld) e.route,
   ];
 
   _Entry<Object?>? get _top => _entries.isEmpty ? null : _entries.last;
 
   /// Whether a pop would close a route of this stack.
-  bool get canPop => _entries.length > 1;
+  bool get canPop => _entries.where((e) => !e.isHeld).length > 1;
+
+  // ------------------------------------------------------------ prefetch
+
+  /// The prefetch waiting on this stack, if any: at most one, on top.
+  _NavPrefetch<Object?>? _prefetch;
+
+  /// Adds [route] built but held hidden, for [prefetch] to open or drop.
+  _Entry<R> _addHeld<R>(
+    NavRoute<R> route,
+    _Registration registration,
+    _PushOptions options,
+  ) {
+    final _Entry<R> entry = route._createEntry(this, registration, options)
+      ..hold = ValueNotifier<bool>(true);
+    _entries.add(entry);
+    _changed();
+    return entry;
+  }
+
+  /// Drops the waiting prefetch, unseen. Anything else that changes the
+  /// stack does this first.
+  void _cancelPrefetch() => _prefetch?.cancel();
 
   Future<R?> _push<R>(
     NavRoute<R> route,
     _Registration registration,
     _PushOptions options,
   ) {
+    _cancelPrefetch();
     final _Entry<R> entry = route._createEntry(this, registration, options);
     _entries.add(entry);
     _changed();
@@ -75,6 +99,7 @@ class NavStack extends ChangeNotifier {
   /// one route left, pops the host instead if [bubblesPop], and otherwise
   /// does nothing.
   void _pop(Object? result) {
+    _cancelPrefetch();
     if (_entries.length <= 1) {
       final _Entry<Object?>? host = _host;
       if (bubblesPop && host != null) host.stack._popEntry(host, result);
@@ -109,6 +134,7 @@ class NavStack extends ChangeNotifier {
     _Registration registration,
     _PushOptions options,
   ) {
+    _cancelPrefetch();
     final _Entry<Object?>? old = _top;
     final _Entry<R> entry = route._createEntry(this, registration, options);
     if (old != null) {
@@ -121,6 +147,7 @@ class NavStack extends ChangeNotifier {
   }
 
   void _popUntil(bool Function(NavRoute<Object?> route) keep) {
+    _cancelPrefetch();
     int index = _entries.length - 1;
     while (index > 0 && !keep(_entries[index].route)) {
       index--;
@@ -192,12 +219,16 @@ class NavStack extends ChangeNotifier {
       _scheduleRelease();
       return;
     }
-    for (int i = 0; i < _entries.length; i++) {
-      final _Entry<Object?> entry = _entries[i];
+    final List<_Entry<Object?>> shown = [
+      for (final _Entry<Object?> e in _entries)
+        if (!e.isHeld) e,
+    ];
+    for (int i = 0; i < shown.length; i++) {
+      final _Entry<Object?> entry = shown[i];
       final ModalRoute<Object?>? route = entry.flutterRoute;
       if (route is! RouteTransitionMixin<Object?>) continue;
       final bool keep =
-          i >= _entries.length - 2 ||
+          i >= shown.length - 2 ||
           entry.registration.keepBuilt ||
           entry.children.isNotEmpty;
       route.keepBuilt = keep ? null : false;
@@ -213,6 +244,7 @@ class NavStack extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _releaseTimer?.cancel();
+    _prefetch?._drop();
     for (final _Entry<Object?> entry in _entries) {
       entry.dispose();
     }

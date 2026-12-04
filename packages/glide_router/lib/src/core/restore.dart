@@ -24,6 +24,7 @@ extension _Restoration on NavController {
       final List<Object?> entries = [];
       for (int i = 0; i < stack._entries.length; i++) {
         final _Entry<Object?> entry = stack._entries[i];
+        if (entry.isHeld) break; // a prefetch isn't open
         final Map<String, Object?> saved = {};
         if (i > 0) {
           // A stack's first route is known without saving it.
