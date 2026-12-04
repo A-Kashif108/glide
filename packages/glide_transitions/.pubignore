@@ -1,0 +1,3 @@
+# Points into the workspace root, which isn't in the package: pub.dev
+# analyzes with its own defaults.
+analysis_options.yaml
