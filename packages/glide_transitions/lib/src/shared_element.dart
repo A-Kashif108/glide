@@ -281,13 +281,12 @@ class _Flight {
     _entry = OverlayEntry(builder: _build);
     overlay.insert(_entry);
     route.animation!.addStatusListener(_onStatus);
-    // A released swipe settles before the gesture flag drops: check again
-    // when it does.
-    _gestures = route.navigator?.userGestureInProgressNotifier
-      ?..addListener(_onGestureFlag);
+    // A finger holding the page keeps the flight up even at either end;
+    // check again when it lets go.
+    _gestures = route.gestureHeld..addListener(_onGestureFlag);
   }
 
-  ValueListenable<bool>? _gestures;
+  late final ValueListenable<bool> _gestures;
 
   void _onGestureFlag() => _onStatus(route.animation!.status);
 
@@ -307,7 +306,7 @@ class _Flight {
 
   void _onStatus(AnimationStatus status) {
     // While a finger holds the page, reaching either end isn't the end.
-    if (route.navigator?.userGestureInProgress ?? false) return;
+    if (route.gestureHeld.value) return;
     if (status.isCompleted || status.isDismissed) end();
   }
 
@@ -331,7 +330,7 @@ class _Flight {
   void _finish() {
     SharedFlights._flights.remove(this);
     route.animation?.removeStatusListener(_onStatus);
-    _gestures?.removeListener(_onGestureFlag);
+    _gestures.removeListener(_onGestureFlag);
     if (_entry.mounted) _entry.remove();
     _entry.dispose();
     source.show();

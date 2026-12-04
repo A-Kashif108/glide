@@ -82,7 +82,8 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   Animation<double>? _progress;
 
   /// This route's animation with the transition's curve applied, except
-  /// while a gesture is driving it, when it tracks the finger linearly.
+  /// while a gesture is driving it (and while it settles after the finger
+  /// lets go), when it tracks the finger linearly.
   ///
   /// Created once per route: transitions rebuild every frame and must not
   /// allocate listeners.
@@ -98,7 +99,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
       return _GestureAwareAnimation(
         raw,
         curved,
-        () => navigator?.userGestureInProgress ?? false,
+        () => _gestureActive || _settlingFromGesture,
       );
     }();
   }
@@ -322,11 +323,42 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   bool _canStartGesture() =>
       isCurrent &&
-      popGestureEnabled &&
+      !_popped &&
+      !offstage &&
+      _popAllowed &&
       !(navigator?.userGestureInProgress ?? true);
 
+  /// Flutter's [popGestureEnabled] without its "not while animating" rule:
+  /// a finger may catch the page mid-push (or while it settles back), as
+  /// on iOS, and carries on from where the page is.
+  bool get _popAllowed =>
+      !isFirst &&
+      !willHandlePopInternally &&
+      popDisposition != RoutePopDisposition.doNotPop;
+
+  /// Whether a finger (or the system back gesture) is holding this page.
+  ValueListenable<bool> get gestureHeld => _held;
+  final ValueNotifier<bool> _held = ValueNotifier<bool>(false);
+
+  /// True after a gesture is released while the page settles: it keeps
+  /// following the clock linearly, without jumping to its curve.
+  bool _settlingFromGesture = false;
+
+  /// The page's position when the gesture caught it (1 when at rest), which
+  /// the system back gesture's progress scales.
+  double _gestureBase = 1;
+
   void _startGesture(TransitionDriver driver) {
+    final AnimationController controller = this.controller!;
+    // Caught mid-flight: continue from what is on screen (the curved
+    // value), now tracking the finger linearly.
+    final double shown = progress.value;
+    if (controller.isAnimating) controller.stop();
+    _settlingFromGesture = false;
     _gestureActive = true;
+    _held.value = true;
+    controller.value = shown;
+    _gestureBase = shown;
     _updateActivity();
     _gestureNavigator = navigator!..didStartUserGesture();
     _startRun(forward: false, driver: driver);
@@ -351,6 +383,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   void _finishGesture({required bool pop, double velocity = 0}) {
     _gestureActive = false;
     _updateActivity();
+    _held.value = false;
     final NavigatorState? navigator = _gestureNavigator;
     _gestureNavigator = null;
     if (navigator == null) return;
@@ -394,26 +427,29 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
       navigator.pop();
     }
 
-    // Keep the gesture flag up until the animation settles so the
-    // transition stays linear and doesn't jump to its curve mid-flight.
+    // Let the rest of the app take input at once: the navigator's gesture
+    // flag makes every page in it ignore pointers. The page keeps
+    // following the clock linearly until it settles.
     if (controller.isAnimating) {
+      _settlingFromGesture = true;
       late final AnimationStatusListener listener;
       listener = (AnimationStatus status) {
         if (status.isAnimating) return;
         controller.removeStatusListener(listener);
-        if (navigator.mounted) navigator.didStopUserGesture();
+        _settlingFromGesture = false;
       };
       controller.addStatusListener(listener);
     } else {
-      navigator.didStopUserGesture();
       // Already at rest, so no status change will end the run.
       _monitorStatus(controller.status);
     }
+    navigator.didStopUserGesture();
   }
 
   void _abandonGesture() {
     if (!_gestureActive) return;
     _gestureActive = false;
+    _held.value = false;
     _updateActivity();
     _endRun(completed: false);
     final NavigatorState? navigator = _gestureNavigator;
@@ -457,13 +493,15 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   @override
   void handleStartBackGesture({double progress = 0.0}) {
     _startGesture(TransitionDriver.predictiveBack);
-    controller!.value = progress;
+    // [progress] runs from 1 (shown) towards 0: scaled from where the
+    // gesture caught the page, so a page caught mid-push doesn't jump.
+    controller!.value = _gestureBase * progress;
   }
 
   @override
   void handleUpdateBackGestureProgress({required double progress}) {
     if (!_gestureActive || !isCurrent) return;
-    controller!.value = progress;
+    controller!.value = _gestureBase * progress;
   }
 
   // Not super: Flutter's version restarts the pop from fully shown, which
@@ -640,6 +678,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
     _abandonGesture();
     PredictiveBackArbiter.instance.unregister(this);
     _curved?.dispose();
+    _held.dispose();
     super.dispose();
   }
 
