@@ -1,8 +1,13 @@
 name: glide_shaders
-description: Shader transitions (dissolve, ripple, pixelate, glitch, page curl) for glide_transitions. A separate package so apps that don't use shaders don't ship them.
-version: 0.0.1
-# Working name. Remove publish_to once the final name is chosen and the package is ready.
-publish_to: none
+description: "Shader page transitions (dissolve, ripple, pixelate, glitch, page curl) for glide_transitions, with a fade fallback where shaders are unsupported."
+version: 0.1.0
+repository: https://github.com/A-Kashif108/glide/tree/main/packages/glide_shaders
+issue_tracker: https://github.com/A-Kashif108/glide/issues
+topics:
+  - animation
+  - transitions
+  - shaders
+  - navigation
 resolution: workspace
 
 environment:
@@ -12,7 +17,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  glide_transitions:
+  glide_transitions: ^0.1.0
 
 dev_dependencies:
   flutter_test:

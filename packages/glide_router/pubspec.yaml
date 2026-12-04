@@ -1,8 +1,14 @@
 name: glide_router
-description: Multi-module navigation for Flutter, built for performance and extensible animated transitions.
-version: 0.0.1
-# Working name. Remove publish_to once the final name is chosen and the package is ready.
-publish_to: none
+description: "Typed, multi-module router for Flutter: routes are classes, features register their screens, with tabs, flows, guards, deep links and animated transitions."
+version: 0.1.0
+repository: https://github.com/A-Kashif108/glide/tree/main/packages/glide_router
+issue_tracker: https://github.com/A-Kashif108/glide/issues
+topics:
+  - navigation
+  - router
+  - routing
+  - animation
+  - deep-linking
 resolution: workspace
 
 environment:
@@ -12,7 +18,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  glide_transitions:
+  glide_transitions: ^0.1.0
 
 dev_dependencies:
   flutter_test:

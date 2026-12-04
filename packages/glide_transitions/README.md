@@ -9,7 +9,9 @@ Navigation transitions for Flutter that work with any Navigator: plain `Navigato
 - **Sheets, dialogs and panels are routes.** They push, pop, return results and close with back like pages, and can be router pages.
 - **Observable.** One stream of events says where navigation went, why each route closed, and how each transition performed.
 
-> Status: pre-alpha (milestone 1). See [`docs/IDEATION.md`](../../docs/IDEATION.md).
+> Status: 0.1, early: the API may still change. Design notes, measurements and the research behind them: [design](https://github.com/A-Kashif108/glide/blob/main/docs/IDEATION.md), [benchmarks](https://github.com/A-Kashif108/glide/blob/main/docs/benchmarks/README.md), [research](https://github.com/A-Kashif108/glide/blob/main/docs/RESEARCH.md).
+
+Part of **glide**: [`glide_router`](https://pub.dev/packages/glide_router) builds a typed, multi-module router on it, and [`glide_shaders`](https://pub.dev/packages/glide_shaders) adds shader transitions.
 
 ## Usage
 
@@ -35,11 +37,18 @@ GoRoute(
 
 ### Following Material 3
 
-The defaults follow Material 3's transition patterns: `adaptive()` is M3's forward and backward pattern (`fadeForwards()` on Android, parallax on iOS), `lateral()` is for peers such as tabs and carousels, `fadeThrough()` is for top-level destinations, and shared elements are the container transform. Dialogs and menus open the way each platform does. Fades are clean (old content out before new in), and elements behind a container transform recede as one group. Details in `docs/IDEATION.md`.
+The defaults follow Material 3's transition patterns: `adaptive()` is M3's forward and backward pattern (`fadeForwards()` on Android, parallax on iOS), `lateral()` is for peers such as tabs and carousels, `fadeThrough()` is for top-level destinations, and shared elements are the container transform. Dialogs and menus open the way each platform does. Fades are clean (old content out before new in), and elements behind a container transform recede as one group. Details in the [design notes](https://github.com/A-Kashif108/glide/blob/main/docs/IDEATION.md).
 
 ### Presets
 
-`fade`, `slide`, `parallax` (iOS style), `scale`, `zoom` (Android style), `fadeThrough`, `sharedAxis` (horizontal / vertical / scaled), `modal`, `adaptive` (parallax on Apple platforms, zoom elsewhere), `none`.
+Everyday navigation:
+
+- `adaptive()`: the platform's own (parallax on Apple platforms, `fadeForwards()` elsewhere). The default for pages.
+- `fadeForwards()` (Material 3, Android), `parallax()` (iOS), `lateral()` (between peers: tabs, carousels), `fadeThrough()` (top-level destinations), `sharedAxis()` (horizontal / vertical / scaled), `slide()`, `fade()`, `scale()`, `zoom()`, `modal()`, `none()`.
+
+Grow out of what was tapped: `containerTransform()` (Material's container transform; the tapped card becomes the page, sheet or dialog), `blob()`, `morph()`, `circularReveal()`, `liquidSwipe()`, `drip()`, `liquidFill()`, and `shapeReveal()` for your own shape.
+
+Expressive, for moments that should stand out: `cube()`, `flip()`, `door()`, `carousel()`, `wipe()`, `depth()`, and `blurScrim()` to add to another transition. Shader effects (dissolve, ripple, pixelate, glitch, page curl) are in [`glide_shaders`](https://pub.dev/packages/glide_shaders).
 
 Growing out of the tapped widget:
 
@@ -79,6 +88,17 @@ RouteTransitions.shapeReveal(
   path: (size, origin, t) => Path()
     ..addOval(Rect.fromCircle(center: origin.center, radius: size.longestSide * t)),
 );
+```
+
+### Shared elements
+
+Wrap a widget in `SharedElement(tag: ...)` on both pages, and it flies from one to the other on push and back on pop, following the transition's progress, so a swipe-back or predictive back can carry it half way and back. It flies across navigators (a tab's page to a page above the tabs, a page to a sheet), morphing size, corner radius (`borderRadius`) and colour (`color`). Unlike `Hero`, which is one per navigator, it works across nested navigators and routers.
+
+```dart
+// list
+SharedElement(tag: 'avatar-${user.id}', borderRadius: 20, child: Avatar(user))
+// profile
+SharedElement(tag: 'avatar-${user.id}', borderRadius: 48, child: Avatar(user, size: 96))
 ```
 
 ### Make the rest of the screen react
@@ -128,6 +148,23 @@ final RouteTransition flip = RouteTransition(
 
 Builders run on every animation frame. Derive animations with `animation.drive(...)` rather than creating a `CurvedAnimation`, which needs disposing.
 
+### Where a page is: `RouteActivity`
+
+A page can tell whether it is `entering`, `active`, `covered` (by a page, sheet or dialog, or in a hidden tab) or `leaving`, and keep heavy work out of transitions:
+
+```dart
+@override
+void initState() {
+  super.initState();
+  // Load once the page has arrived, not during its transition.
+  RouteActivity.whenActive(context).then((shown) {
+    if (shown && mounted) _load();
+  });
+}
+```
+
+`RouteActivity.listenableOf(context)` listens without rebuilding anything; `RouteActivity.of(context)` rebuilds the caller when it changes.
+
 ### Gestures and timing
 
 ```dart
@@ -136,7 +173,9 @@ RouteTransitions.slide()
     .withSpring();
 ```
 
-The defaults are platform-native: an edge swipe on iOS and macOS, nothing on other platforms. Android predictive back is on everywhere unless you pass `copyWith(predictiveBack: false)`. Predictive back also needs `android:enableOnBackInvokedCallback="true"` on the `<application>` in your `AndroidManifest.xml`.
+The defaults are platform-native: an edge swipe on iOS and macOS, nothing on other platforms.
+
+Navigation never blocks input. A back swipe or predictive back can catch a page while it is still arriving and send it back from where it is. Once a back gesture is let go, the rest of the app takes taps at once, while the page finishes leaving. And when a page's first frame is slow to build, the transition starts from the beginning instead of jumping ahead by the stall (`RouteTransition.skipSlowFirstFrame`). Android predictive back is on everywhere unless you pass `copyWith(predictiveBack: false)`. Predictive back also needs `android:enableOnBackInvokedCallback="true"` on the `<application>` in your `AndroidManifest.xml`.
 
 ### Sheets, dialogs, side panels, popovers, covers
 
@@ -200,6 +239,7 @@ Routes of this package report themselves in every navigator. To include other ro
 - A full-page swipe or drag-to-dismiss gives way to a scrollable inside the page on the same axis until it reaches its edge. Explicit `ClampingScrollPhysics` or `BouncingScrollPhysics` on that scrollable skip the hand-over's physics, so the scrollable isn't held still while the page is pulled.
 - Popover anchors are in global coordinates, so push popovers on a navigator that fills the screen.
 - No sheet detents (half / full snap points) yet.
-- Reveal transitions (`blob`, `morph`, `circularReveal`, ...) on a sheet, dialog or popover are clipped to that surface, so they appear from its edge rather than from the tapped widget. Growing a widget into a sheet (a container transform into a surface) is planned.
+- Reveal transitions (`blob`, `morph`, `circularReveal`, ...) on a sheet, dialog or popover are clipped to that surface. To grow a widget into a sheet or dialog, use `containerTransform`.
+- Shared elements don't fly between tabs when switching tabs.
 - A non-package route underneath only animates out if its result type is compatible with the incoming route's (Flutter's own check).
 - `fullscreenDialog: true` turns off the exit half, swipe gestures and predictive back for that route, matching Flutter's own routes.

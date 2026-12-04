@@ -1,8 +1,8 @@
 # glide_router
 
-Typed, multi-module navigation for Flutter, built on [`glide_transitions`](../glide_transitions).
+Typed, multi-module navigation for Flutter, built on [`glide_transitions`](https://pub.dev/packages/glide_transitions): routes are Dart classes, features register their own screens, and every navigation can animate in any way, driven by time, a spring, a finger or Android's predictive back.
 
-> Status: pre-alpha (milestone 2). See [`docs/IDEATION.md`](../../docs/IDEATION.md).
+> Status: 0.1, early: the API may still change. Coming from go_router? See the [migration guide](https://github.com/A-Kashif108/glide/blob/main/docs/MIGRATING_FROM_GO_ROUTER.md). Design notes and measurements: [design](https://github.com/A-Kashif108/glide/blob/main/docs/IDEATION.md), [benchmarks](https://github.com/A-Kashif108/glide/blob/main/docs/benchmarks/README.md). A full app using every feature: [example](https://github.com/A-Kashif108/glide/blob/main/example/app).
 
 ## Routes are typed values
 
@@ -151,3 +151,27 @@ A module that lists the route types other features open (`routeTypes`) registers
 ## Coming back after the app is killed
 
 `MaterialApp.router(restorationScopeId: 'app', routerConfig: nav.routerConfig)` saves the stacks (each route as its link, the open tab, each tab's stack) and restores them when the system relaunches the app. Restored routes pass their guards again. Routes without a `RouteLink` can't be saved, so a stack is restored up to the first one; flows restart at their first step. On iOS 27 (UIScene) with Flutter 3.35, Flutter's restoration doesn't run, so this works on Android only for now.
+
+## Platform setup
+
+**Android.** Predictive back needs `android:enableOnBackInvokedCallback="true"` on `<application>`. For deep links, add an intent filter for your scheme or domain and turn on Flutter's deep linking, in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<intent-filter>
+  <action android:name="android.intent.action.VIEW"/>
+  <category android:name="android.intent.category.DEFAULT"/>
+  <category android:name="android.intent.category.BROWSABLE"/>
+  <data android:scheme="myapp" android:host="example"/>
+</intent-filter>
+<meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
+```
+
+**iOS.** Add your URL scheme (or associated domains) and `FlutterDeepLinkingEnabled` to `Info.plist`. Apps on the UIScene lifecycle (required from iOS 27) also need a small bridge with Flutter 3.35, which delivers links from the app delegate that scene-based apps never receive: copy `LinkSceneDelegate` from the example's [`AppDelegate.swift`](https://github.com/A-Kashif108/glide/blob/main/example/app/ios/Runner/AppDelegate.swift) and name it as the scene delegate (`UISceneDelegateClassName`) in the scene manifest of your `Info.plist`. It forwards cold and warm links to the router, retrying until the router is listening. Expect to remove it once Flutter forwards scene URL opens itself.
+
+## Known limits
+
+- **State restoration on iOS 27**: Flutter 3.35 keeps restoration data in UIKit's view-controller restoration, which scene-based apps don't use, so restoring after the app is killed works on Android only for now. The router side is ready and tested.
+- No sheet detents (half / full snap points) yet.
+- Shared elements don't fly between tabs when switching tabs.
+- The web address bar and browser history aren't synced (not in 0.1).
+- Routes without a `RouteLink` can't be saved for restoration or opened by a link.

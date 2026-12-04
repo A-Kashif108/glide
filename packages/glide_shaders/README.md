@@ -1,6 +1,6 @@
 # glide_shaders
 
-Shader transitions for [`glide_transitions`](../glide_transitions): **dissolve**, **ripple**, **pixelate**, **glitch** and **page curl**.
+Shader transitions for [`glide_transitions`](https://pub.dev/packages/glide_transitions) (and so for [`glide_router`](https://pub.dev/packages/glide_router)): **dissolve**, **ripple**, **pixelate**, **glitch** and **page curl**.
 
 They are a separate package because a package's shaders ship inside every app that depends on it, used or not.
 
@@ -29,7 +29,7 @@ Reduced motion uses the usual cross-fade.
 
 ## Cost
 
-The incoming page is filtered as one texture, and its picture is reused while the effect runs, so only the filter is redrawn each frame. Nothing is filtered at rest. On an iPhone 16 Pro, every effect stays well inside the 120 Hz budget; see [`docs/benchmarks`](../../docs/benchmarks/README.md).
+The incoming page is filtered as one texture, and its picture is reused while the effect runs, so only the filter is redrawn each frame. Nothing is filtered at rest. On an iPhone 16 Pro, every effect stays well inside the 120 Hz budget; see the [benchmarks](https://github.com/A-Kashif108/glide/blob/main/docs/benchmarks/README.md). On a low-end Android phone (moto g06 power) the shaders cost about what a plain slide does.
 
 ## Writing your own
 
