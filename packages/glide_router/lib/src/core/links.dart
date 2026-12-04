@@ -82,6 +82,7 @@ class LinkOpened extends NavigationEvent {
     required super.route,
     required this.pattern,
     required this.stack,
+    this.pushed = false,
   });
 
   /// The pattern it matched, or null if no route took it. (Never the link
@@ -91,10 +92,17 @@ class LinkOpened extends NavigationEvent {
   /// The routes it asked for, bottom first, by name.
   final List<String> stack;
 
+  /// Whether it was pushed onto what is open (`Nav.pushLink`) rather than
+  /// opened in its place (`openLink`).
+  final bool pushed;
+
   @override
-  String describe() => pattern == null
-      ? 'link   unknown${stack.isEmpty ? '' : ' → ${stack.join(' › ')}'}'
-      : 'link   $pattern → ${stack.join(' › ')}';
+  String describe() {
+    final String how = pushed ? ' (pushed)' : '';
+    return pattern == null
+        ? 'link   unknown$how${stack.isEmpty ? '' : ' → ${stack.join(' › ')}'}'
+        : 'link   $pattern → ${stack.join(' › ')}$how';
+  }
 }
 
 class _LinkPattern {
@@ -169,6 +177,22 @@ class _ErasedLink {
 
 extension _Links on NavController {
   /// Opens [uri]: see [NavController.openLink].
+  /// The route a pushed link opens (its target, without parents), after
+  /// reporting it; null when no route takes it.
+  NavRoute<Object?>? _linkTarget(Uri uri, {required bool replace}) {
+    final (List<NavRoute<Object?>>, String)? resolved = _resolve(uri);
+    NavigationMonitor.report(
+      (time) => LinkOpened(
+        time: time,
+        route: const RouteInfo(id: 0, name: 'link', kind: 'link'),
+        pattern: resolved?.$2,
+        stack: [if (resolved != null) _registry._lookup(resolved.$1.last).name],
+        pushed: true,
+      ),
+    );
+    return resolved?.$1.last;
+  }
+
   Future<void> _openLink(Uri uri) async {
     final int run = ++_linkRun;
     _cancelPrefetches();

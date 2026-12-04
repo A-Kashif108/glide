@@ -96,6 +96,45 @@ class FakeNav implements Nav {
     }
   }
 
+  /// Resolves links for [resolveLink] and [pushLink]; null (the default)
+  /// takes no link.
+  List<NavRoute<Object?>>? Function(Uri link)? linkResolver;
+
+  /// Every link pushed with [pushLink], in order (pushed or not).
+  final List<Uri> pushedLinks = [];
+
+  /// Every link opened with [openLink], in order.
+  final List<Uri> openedLinks = [];
+
+  @override
+  List<NavRoute<Object?>>? resolveLink(Uri link) => linkResolver?.call(link);
+
+  @override
+  Future<Object?>? pushLink(
+    Uri link, {
+    bool replace = false,
+    Rect? origin,
+    RouteTransition? transition,
+  }) {
+    pushedLinks.add(link);
+    final NavRoute<Object?>? route = resolveLink(link)?.last;
+    if (route == null) return null;
+    return replace
+        ? this.replace<Object?>(route, origin: origin)
+        : push<Object?>(route, origin: origin);
+  }
+
+  @override
+  Future<void> openLink(Uri link) async {
+    openedLinks.add(link);
+    final List<NavRoute<Object?>>? routes = resolveLink(link);
+    if (routes == null) return;
+    popUntil((_) => false);
+    for (final NavRoute<Object?> route in routes) {
+      unawaited(push<Object?>(route));
+    }
+  }
+
   /// Every route prefetched, in order.
   final List<NavRoute<Object?>> prefetched = [];
 

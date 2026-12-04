@@ -100,7 +100,11 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
   int? _leaving;
   bool _initialised = false;
 
-  late final AnimationController _switch = AnimationController(vsync: this);
+  // Created on first use: a container built with viewOf never needs it,
+  // and creating it while the tabs are disposed isn't allowed.
+  AnimationController? _switchController;
+  AnimationController get _switch =>
+      _switchController ??= AnimationController(vsync: this);
   int _switchRun = 0;
   CurvedAnimation? _curved;
 
@@ -131,8 +135,12 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
     _host.activeChild = _stack(_index);
   }
 
-  /// Opens tab [i]. The open tab again: back to its root.
-  void select(int i) {
+  /// Opens tab [i]. The open tab again: back to its root (a container
+  /// that only wants to show it shouldn't call this).
+  ///
+  /// [animate] false skips the built-in switch transition, for containers
+  /// built with [viewOf] that animate the switch themselves.
+  void select(int i, {bool animate = true}) {
     if (i == _index) {
       _stack(i)._popUntil((_) => false);
       return;
@@ -148,12 +156,13 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
       ),
     );
     final RouteTransition transition = _transition;
-    final bool animate =
+    final bool animated =
+        animate &&
         transition.duration > Duration.zero &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     setState(() {
       _index = i;
-      _leaving = animate ? from : null;
+      _leaving = animated ? from : null;
       _host.activeChild = target;
     });
     // The answer to "can the app handle back?" may have changed with the
@@ -165,7 +174,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
       ).dispatch(context);
     });
     _host.stack.controller._stacksChanged();
-    if (!animate) return;
+    if (!animated) return;
     _curved?.dispose();
     _curved = CurvedAnimation(parent: _switch, curve: transition.curve);
     _switch.duration = transition.duration;
@@ -180,7 +189,7 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
   void dispose() {
     if (identical(_host.tabs, this)) _host.tabs = null;
     _curved?.dispose();
-    _switch.dispose();
+    _switchController?.dispose();
     super.dispose();
   }
 
@@ -218,11 +227,59 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
       key: ValueKey<int>(i),
       child: Offstage(
         offstage: !open && !leaving,
-        // Hidden tabs keep their state but stop animating, and (through
-        // TickerMode) never take the system back gesture.
-        child: TickerMode(enabled: open, child: child),
+        // Hidden tabs keep their state but stop animating, and are covered:
+        // they never take the system back gesture.
+        child: RouteCovered(
+          covered: !open,
+          child: TickerMode(enabled: open, child: child),
+        ),
       ),
     );
+  }
+
+  // -------------------------------------------- building your own container
+
+  Set<int> _onScreen = const {};
+
+  /// Tab [index]'s navigator, for a container you build yourself (a
+  /// swipeable `PageView`, say) instead of [view]. Use one or the other.
+  ///
+  /// Its stack is created on first use and kept, so calling this for the
+  /// tabs next to the open one builds them ahead. No switch transition is
+  /// applied: the container animates. Every tab but the selected one is
+  /// covered (`RouteCovered`): its pages read `RouteActivity.covered`, and
+  /// back and predictive back pass it by. Its tickers run while it is the
+  /// selected tab or in [setOnScreen]'s set.
+  ///
+  /// Keep each tab alive in your container (`AutomaticKeepAlive`): if its
+  /// widget is disposed, its stack survives but its screens are built
+  /// again.
+  Widget viewOf(int index) {
+    final NavStack stack = _stack(index);
+    final bool selected = index == _index;
+    return KeyedSubtree(
+      key: ValueKey<int>(index),
+      child: RouteCovered(
+        covered: !selected,
+        child: TickerMode(
+          enabled: selected || _onScreen.contains(index),
+          child: NavStackView(key: GlobalObjectKey(stack), stack: stack),
+        ),
+      ),
+    );
+  }
+
+  /// Tab [index]'s stack. It is a `ChangeNotifier`: listen to it to follow
+  /// its routes; `stackOf(i).canPop` is false at the tab's root (to allow
+  /// swiping between tabs only there, for example).
+  NavStack stackOf(int index) => _stack(index);
+
+  /// Which tabs are visible right now besides the selected one (while a
+  /// swipe drags a neighbour into view), so their tickers keep running.
+  /// They stay covered until selected. Rebuilds only when the set changes.
+  void setOnScreen(Set<int> indices) {
+    if (setEquals(indices, _onScreen)) return;
+    setState(() => _onScreen = Set<int>.of(indices));
   }
 
   /// Whether back should switch to the first tab rather than leave.

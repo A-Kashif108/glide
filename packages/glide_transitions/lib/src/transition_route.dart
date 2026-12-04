@@ -502,7 +502,7 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   bool get _onScreen {
     final BuildContext? context = subtreeContext;
     if (context == null || !context.mounted) return false;
-    return TickerMode.getNotifier(context).value;
+    return TickerMode.getNotifier(context).value && !RouteCovered.peek(context);
   }
 
   @override

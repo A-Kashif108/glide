@@ -79,6 +79,44 @@ enum RouteActivity {
       ValueNotifier<RouteActivity>(active);
 }
 
+/// Marks the routes below as covered while [covered] is true, whatever
+/// their own state: their pages read [RouteActivity.covered], and back
+/// and predictive back pass them by.
+///
+/// For containers that show more than the selected page: a swipeable tab
+/// bar keeps a neighbouring tab's tickers running while it is dragged into
+/// view, but it isn't the tab in use until it is selected.
+class RouteCovered extends InheritedWidget {
+  /// Marks [child]'s routes as covered while [covered].
+  const RouteCovered({required this.covered, required super.child, super.key});
+
+  /// Whether the routes below are covered.
+  final bool covered;
+
+  /// Whether a [RouteCovered] above [context] says covered.
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RouteCovered>()?.covered ??
+      false;
+
+  /// The same, without depending on it (for event handlers).
+  static bool peek(BuildContext context) {
+    bool covered = false;
+    context.visitAncestorElements((Element element) {
+      final Widget widget = element.widget;
+      if (widget is RouteCovered && widget.covered) {
+        covered = true;
+        return false;
+      }
+      return true;
+    });
+    return covered;
+  }
+
+  @override
+  bool updateShouldNotify(RouteCovered oldWidget) =>
+      covered != oldWidget.covered;
+}
+
 /// Provides a route's [RouteActivity] to its page, combining what the
 /// route reports with whether its tickers run (a hidden tab's pages are
 /// [RouteActivity.covered]). Internal.
@@ -112,9 +150,14 @@ class _RouteActivityHostState extends State<RouteActivityHost> {
     widget.activity.addListener(_changed);
   }
 
+  bool _covered = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final bool covered = RouteCovered.of(context);
+    final bool coverChanged = covered != _covered;
+    _covered = covered;
     final ValueListenable<bool> tickers = TickerMode.getNotifier(context);
     if (!identical(tickers, _tickers)) {
       final bool first = _tickers == null;
@@ -122,6 +165,8 @@ class _RouteActivityHostState extends State<RouteActivityHost> {
       _tickers = tickers..addListener(_changed);
       // Before the first build nothing listens yet: set it right away.
       first ? _apply() : _changed();
+    } else if (coverChanged) {
+      _changed();
     }
   }
 
@@ -165,7 +210,7 @@ class _RouteActivityHostState extends State<RouteActivityHost> {
 
   void _apply() {
     final RouteActivity reported = widget.activity.value;
-    final bool showing = _tickers?.value ?? true;
+    final bool showing = (_tickers?.value ?? true) && !_covered;
     _value.value = !showing && reported != RouteActivity.leaving
         ? RouteActivity.covered
         : reported;

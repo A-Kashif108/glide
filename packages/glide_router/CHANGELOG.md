@@ -1,3 +1,16 @@
+## 0.2.0
+
+**Breaking** for code that implements `Nav` (such as a facade over another router): `Nav` has three new members.
+
+* `Nav.resolveLink(uri)`: the routes a link names, without opening them; null when nothing takes it.
+* `Nav.pushLink(uri, replace:)`: push (or replace with) the route a link names, onto what is open, with its guards; null when nothing takes it (no `onUnknownLink` fallback).
+* `Nav.openLink(uri)` is now on `Nav` (it was on `NavController` only).
+* `LinkOpened.pushed` tells pushed links from opened ones.
+* Custom tab containers: `NavTabsState.viewOf(i)` (a tab's navigator, without the built-in switch transition), `stackOf(i)`, `setOnScreen(indices)` (tickers run in visible neighbours, which stay covered), and `select(i, animate: false)`.
+* Hidden tabs are covered with `RouteCovered`, so back and predictive back never reach them even while their tickers run.
+* Fixed: disposing tabs whose switch transition never ran threw an assertion.
+* `FakeNav` resolves links through `linkResolver`, and records `pushedLinks` and `openedLinks`.
+
 ## 0.1.0
 
 First release.

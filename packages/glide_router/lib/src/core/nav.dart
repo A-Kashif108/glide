@@ -45,6 +45,31 @@ abstract interface class Nav {
   /// The stack's routes, bottom first.
   List<NavRoute<Object?>> get routes;
 
+  /// The routes [link] names, bottom first (its `RouteLink.parent` chain
+  /// included; the target is `.last`), without opening anything. Null when
+  /// no route takes it or its decode throws. On a miss, lazy modules
+  /// register their routes first (their `register` runs, not `onEnter`),
+  /// as [openLink] does. Never falls back to `onUnknownLink`.
+  List<NavRoute<Object?>>? resolveLink(Uri link);
+
+  /// Pushes the route [link] names, as [push] would: its registered level
+  /// picks the stack, and its guards run. Its parents are not pushed. With
+  /// [replace], it replaces the top route instead ([replace]).
+  ///
+  /// Null, having done nothing, when no route takes the link: check for
+  /// it (fail-closed). Never falls back to `onUnknownLink`.
+  Future<Object?>? pushLink(
+    Uri link, {
+    bool replace = false,
+    Rect? origin,
+    RouteTransition? transition,
+  });
+
+  /// Opens [link] replacing what is open, with its parents beneath it
+  /// (go_router's `go`). A link no route takes opens `onUnknownLink`'s
+  /// route, if any.
+  Future<void> openLink(Uri link);
+
   /// Starts building [route]'s page now, hidden, so that when it is pushed
   /// (with the returned handle's `push`, or [push] with an equal route) its
   /// transition starts without building the page in its first frame.
@@ -126,6 +151,30 @@ class _StackNav implements Nav {
       _PushOptions(origin: origin, transition: transition),
     );
   }
+
+  @override
+  List<NavRoute<Object?>>? resolveLink(Uri link) =>
+      stack.controller._resolve(link)?.$1;
+
+  @override
+  Future<Object?>? pushLink(
+    Uri link, {
+    bool replace = false,
+    Rect? origin,
+    RouteTransition? transition,
+  }) {
+    final NavRoute<Object?>? route = stack.controller._linkTarget(
+      link,
+      replace: replace,
+    );
+    if (route == null) return null;
+    return replace
+        ? this.replace<Object?>(route, origin: origin, transition: transition)
+        : push<Object?>(route, origin: origin, transition: transition);
+  }
+
+  @override
+  Future<void> openLink(Uri link) => stack.controller.openLink(link);
 
   @override
   NavPrefetch<R> prefetch<R>(

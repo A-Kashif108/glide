@@ -1,3 +1,7 @@
+## 0.1.1
+
+* `RouteCovered`: marks the routes below as covered (their pages read `RouteActivity.covered`, and back and predictive back pass them by) independently of their tickers, for containers that show more than the selected page, such as a swipeable tab bar mid-drag.
+
 ## 0.1.0
 
 First release.

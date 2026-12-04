@@ -76,6 +76,10 @@ routes.addFlow<SendMoneyFlow>((_) => const RecipientStep());
 // at the end: NavFlow.of(context).complete(payment);      // closes the flow
 ```
 
+## Your own tab container
+
+`tabs.view` shows the open tab with a switch transition. To build the container yourself (a swipeable `PageView`, say), place each tab's navigator with `tabs.viewOf(i)`, switch with `tabs.select(i, animate: false)`, and tell the tabs which neighbours a swipe has brought into view with `tabs.setOnScreen({i})`, so their animations keep running. Every tab but the selected one stays covered: its pages read `RouteActivity.covered`, and back and predictive back never reach it. `tabs.stackOf(i)` is that tab's stack (listen to it; `canPop` is false at its root).
+
 ## Results, back and gestures
 
 Every way a route can close completes its `push` exactly once: `pop(value)`, back button, swipe, Android predictive back, barrier tap, `replace`, `popUntil`, disposal. A result of the wrong type is refused with an error naming the route.
@@ -128,6 +132,8 @@ routes.add<EditProfileRoute>(
 ```
 
 Links arrive from the platform through `routerConfig` (Android intents, iOS URL opens), or with `nav.openLink(uri)`. On iOS with the UIScene lifecycle (required from iOS 27), Flutter 3.35 doesn't forward URL opens to the app: see `LinkSceneDelegate` in the example's `ios/Runner/AppDelegate.swift` for a small bridge. A link builds the stack behind it, opens tabs (declare them with `routes.addTabs`), passes every guard, and replaces what is open. Unknown or malformed links go to `onUnknownLink`. `nav.linkTo(route)` makes a link to share.
+
+Links can also go on top of what is open, for server-driven or campaign navigation: `nav.pushLink(uri)` pushes the route a link names (with its guards; `replace: true` replaces the top route), and returns null without doing anything when no route takes the link. `nav.resolveLink(uri)` says what a link would open, without opening it.
 
 ## Guards
 

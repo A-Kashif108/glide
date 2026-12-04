@@ -62,7 +62,24 @@ class NavController implements Nav {
   ///
   /// Links from the platform (Android intents, iOS URL opens) arrive here
   /// through [routerConfig].
+  @override
   Future<void> openLink(Uri link) => _openLink(link);
+
+  @override
+  List<NavRoute<Object?>>? resolveLink(Uri link) => _visible.resolveLink(link);
+
+  @override
+  Future<Object?>? pushLink(
+    Uri link, {
+    bool replace = false,
+    Rect? origin,
+    RouteTransition? transition,
+  }) => _visible.pushLink(
+    link,
+    replace: replace,
+    origin: origin,
+    transition: transition,
+  );
 
   /// A link to [route] (for sharing), from its [RouteLink].
   String linkTo(NavRoute<Object?> route) => _linkTo(route);

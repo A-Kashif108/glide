@@ -1,6 +1,6 @@
 name: glide_transitions
 description: "Navigation transitions for Flutter that work with any Navigator, including go_router: gesture-driven, predictive back, sheets and dialogs as routes, shared elements."
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/A-Kashif108/glide/tree/main/packages/glide_transitions
 issue_tracker: https://github.com/A-Kashif108/glide/issues
 topics:
