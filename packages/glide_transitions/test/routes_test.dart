@@ -203,7 +203,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 5));
-    expect(find.byType(SlideTransition), findsNothing);
+    // Around the new page only: Flutter's own default page transition
+    // (for the home page) slides too, since Flutter 3.47.
+    expect(
+      find.ancestor(of: find.text('b'), matching: find.byType(SlideTransition)),
+      findsNothing,
+    );
     final double mid = xOf(tester, 'b');
     await tester.pumpAndSettle();
     expect(xOf(tester, 'b'), mid);

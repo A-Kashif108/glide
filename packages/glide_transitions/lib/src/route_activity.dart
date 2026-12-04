@@ -158,6 +158,9 @@ class _RouteActivityHostState extends State<RouteActivityHost> {
     final bool covered = RouteCovered.of(context);
     final bool coverChanged = covered != _covered;
     _covered = covered;
+    // Deprecated after Flutter 3.35 for getValuesNotifier, which 3.35
+    // doesn't have yet; glide supports both.
+    // ignore: deprecated_member_use
     final ValueListenable<bool> tickers = TickerMode.getNotifier(context);
     if (!identical(tickers, _tickers)) {
       final bool first = _tickers == null;
