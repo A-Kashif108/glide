@@ -42,14 +42,14 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
   @override
   Duration get transitionDuration => transition.duration;
 
-  // A slow first frame (building the page) doesn't eat into the motion;
-  // see RouteTransition.skipSlowFirstFrame.
+  // A slow start (building and first painting the page) doesn't eat into
+  // the motion; see RouteTransition.skipSlowFirstFrame.
   @override
-  AnimationController createAnimationController() => AnimationController(
+  AnimationController createAnimationController() => CatchUpAnimationController(
     duration: transitionDuration,
     reverseDuration: reverseTransitionDuration,
     debugLabel: debugLabel,
-    vsync: FirstFrameCatchUp(navigator!),
+    vsync: navigator!,
   );
 
   @override

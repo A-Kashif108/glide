@@ -13,6 +13,14 @@
 // - frames: build and raster times of every frame, without and with each
 //   router's default animation.
 //
+// - deep: stacks of 1, 5 and 10 heavy pages, counting how often the
+//   pages underneath are built again by a push and pop;
+// - first step: how far the transition had got on its first moving frame
+//   (one frame period when the motion starts smoothly).
+//
+// `--dart-define=PARTS=animated` runs only the animated passes, and
+// `PARTS=trace` also logs each push's first frames.
+//
 // Results are `BENCH {json}` lines in the log (logcat on Android) and in
 // compare.log in the app's temporary directory:
 //
@@ -21,7 +29,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Directory, File, stderr;
+import 'dart:io' show Directory, File, ProcessInfo, stderr;
 import 'dart:math' as math;
 import 'dart:ui' show FramePhase, FrameTiming;
 
@@ -38,11 +46,14 @@ import 'generated/go_routes.dart';
 import 'src/bench_page.dart';
 import 'src/settings.dart';
 
+/// `--dart-define=PARTS=animated` runs only the animated passes.
+const String _parts = String.fromEnvironment('PARTS');
+
 /// Navigations per measurement.
-const int _count = 40;
+const int _count = 30;
 
 /// Push and pop pairs with animation.
-const int _animated = 10;
+const int _animatedCount = 10;
 
 /// The routers, in the order of the first round.
 const List<String> _routers = ['glide_router', 'go_router', 'auto_route'];
@@ -150,7 +161,7 @@ Future<void> main() async {
 }
 
 Future<void> _run(String name, int round) async {
-  animate = false;
+  motion = Motion.none;
   final Stopwatch setup = Stopwatch()..start();
   final _Subject subject = _make(name);
   final RouterConfig<Object> config = subject.config;
@@ -169,26 +180,38 @@ Future<void> _run(String name, int round) async {
   start.stop();
   await _wait(500);
 
+  const bool all = _parts != 'animated' && _parts != 'trace';
+
   // Without animation, on heavy pages and then on light ones.
   lightPages = false;
-  final Map<String, Object?> heavy = await _still(subject, round);
+  final Map<String, Object?> heavy = all ? await _still(subject, round) : {};
   lightPages = true;
-  final Map<String, Object?> light = await _still(subject, round);
+  final Map<String, Object?> light = all ? await _still(subject, round) : {};
   lightPages = false;
 
-  // With each router's default animation.
-  animate = true;
-  final int first = _frameNumber() + 1;
-  for (int i = 0; i < _animated; i++) {
-    final int k = (i * 41 + round * 5) % 500;
-    await _time(() => subject.push(k, i), shown: (k, i));
-    await _wait(600);
-    // Gone once its exit animation has finished.
-    await _time(subject.pop, gone: (k, i));
-    await _wait(300);
-  }
-  final Map<String, Object?> animatedFrames = await _frames(first);
-  animate = false;
+  // Deep stacks: does a push or pop rebuild the pages underneath?
+  final Map<String, Object?> deep = all ? await _deep(subject) : {};
+
+  // With each router's default animation, then all with the same one.
+  final Map<String, Object?> platform = await _animated(
+    subject,
+    round,
+    Motion.platform,
+  );
+  final Map<String, Object?> same = await _animated(
+    subject,
+    round,
+    Motion.same,
+  );
+  // The same again without keeping a slow first frame out of the clock,
+  // to see what that does.
+  RouteTransition.skipSlowFirstFrame = false;
+  final Map<String, Object?> sameNoCatchUp = await _animated(
+    subject,
+    round,
+    Motion.same,
+  );
+  RouteTransition.skipSlowFirstFrame = true;
 
   _log({
     'router': name,
@@ -197,13 +220,100 @@ Future<void> _run(String name, int round) async {
     'start_ms': _round(start.elapsedMicroseconds / 1000),
     'heavy': heavy,
     'light': light,
-    'animated': animatedFrames,
+    'deep': deep,
+    'platform': platform,
+    'same': same,
+    'same_no_catch_up': sameNoCatchUp,
   });
 
   runApp(const SizedBox());
   await _wait(300);
   subject.dispose();
   await _wait(500);
+}
+
+/// Stacks of 1, 5 and 10 heavy pages, then ten pushes and pops of one
+/// more: the time to the new page built, the frames' build times, how many
+/// times the pages underneath were built again, and the memory the stack
+/// holds.
+Future<Map<String, Object?>> _deep(_Subject subject) async {
+  final Map<String, Object?> out = {};
+  for (final int depth in [1, 5, 10]) {
+    subject.open('/');
+    await _wait(400);
+    final int rssHome = ProcessInfo.currentRss;
+    for (int j = 0; j < depth; j++) {
+      final int id = 10000 + depth * 100 + j;
+      await _time(
+        () => subject.push(j * 13 % 500, id),
+        shown: (j * 13 % 500, id),
+      );
+      await _wait(60);
+    }
+    await _wait(300);
+    final int rssStack = ProcessInfo.currentRss;
+    final List<double> push = [];
+    final List<double> pop = [];
+    int covered = 0;
+    final int first = _frameNumber() + 1;
+    for (int i = 0; i < 10; i++) {
+      final int k = (i * 29 + 3) % 500;
+      final int id = 20000 + depth * 100 + i;
+      final int before = pageBuilds;
+      final int ownBefore = buildsById[id] ?? 0;
+      push.add(await _time(() => subject.push(k, id), shown: (k, id)));
+      await _wait(60);
+      pop.add(await _time(subject.pop, gone: (k, id)));
+      await _wait(60);
+      covered += pageBuilds - before - ((buildsById[id] ?? 0) - ownBefore);
+    }
+    final Map<String, Object?> frames = await _frames(first, budget: false);
+    out['$depth'] = {
+      'push_p50': _percentile(push, 0.5),
+      'pop_p50': _percentile(pop, 0.5),
+      'build_p50': frames['build_p50'],
+      'build_p90': frames['build_p90'],
+      'covered_builds': covered / 10,
+      'stack_mb': _round((rssStack - rssHome) / (1024 * 1024)),
+    };
+  }
+  subject.open('/');
+  await _wait(500);
+  return out;
+}
+
+/// Ten pushes and pops with [mode]'s animation: frame times, and how far
+/// the first moving frame had got (milliseconds of the transition).
+Future<Map<String, Object?>> _animated(
+  _Subject subject,
+  int round,
+  Motion mode,
+) async {
+  motion = mode;
+  final List<double> steps = [];
+  onFirstStep = steps.add;
+  final List<String> traces = [];
+  if (_parts == 'trace') onFrameTrace = traces.add;
+  final int first = _frameNumber() + 1;
+  for (int i = 0; i < _animatedCount; i++) {
+    final int k = (i * 41 + round * 5) % 500;
+    final int id = 30000 + mode.index * 100 + i;
+    await _time(() => subject.push(k, id), shown: (k, id));
+    await _wait(600);
+    // Gone once its exit animation has finished.
+    await _time(subject.pop, gone: (k, id));
+    await _wait(300);
+  }
+  final Map<String, Object?> frames = await _frames(first);
+  onFirstStep = null;
+  onFrameTrace = null;
+  motion = Motion.none;
+  return {
+    if (traces.isNotEmpty) 'traces': traces.take(4).toList(),
+    ...frames,
+    'first_step_p50': _percentile(steps, 0.5),
+    'first_step_p90': _percentile(steps, 0.9),
+  };
 }
 
 /// Push, pop and link timings without animation, with the frames' build
@@ -364,7 +474,12 @@ final List<String> _lines = [];
 void _log(Map<String, Object?> data) {
   final String line = 'BENCH ${jsonEncode(data)}';
   _lines.add(line);
-  debugPrint(line);
+  // Android's log cuts lines at about 1000 characters: print long ones in
+  // pieces, each continuing piece starting with `BENCH+ `.
+  for (int i = 0; i < line.length; i += 900) {
+    final String piece = line.substring(i, math.min(i + 900, line.length));
+    debugPrint(i == 0 ? piece : 'BENCH+ $piece');
+  }
   try {
     stderr.writeln(line);
   } on Object {

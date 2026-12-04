@@ -60,7 +60,90 @@ Future<TransitionPageRoute<void>> _push(
   return route;
 }
 
+/// Pages API host: [push] adds a page whose first build takes [buildMs].
+class _PagesHost extends StatefulWidget {
+  const _PagesHost({super.key});
+
+  @override
+  State<_PagesHost> createState() => _PagesHostState();
+}
+
+class _PagesHostState extends State<_PagesHost> {
+  final List<Page<void>> _pages = [
+    const MaterialPageLike(key: ValueKey<String>('home')),
+  ];
+
+  void push(int buildMs) => setState(
+    () => _pages.add(
+      TransitionPage<void>(
+        key: const ValueKey<String>('slow'),
+        transition: RouteTransitions.fade().withTiming(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.linear,
+        ),
+        child: _Slow(buildMs),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    pages: List<Page<void>>.of(_pages),
+    onDidRemovePage: (page) => setState(() => _pages.remove(page)),
+  );
+}
+
+/// A plain page for the bottom of the stack.
+class MaterialPageLike extends Page<void> {
+  const MaterialPageLike({super.key});
+
+  @override
+  Route<void> createRoute(BuildContext context) => PageRouteBuilder<void>(
+    settings: this,
+    pageBuilder: (context, _, _) => const SizedBox.expand(),
+  );
+}
+
 void main() {
+  testWidgets('a push through the Pages API starts mid-frame: a slow '
+      'first frame still does not jump the animation ahead', (tester) async {
+    final GlobalKey<_PagesHostState> host = GlobalKey<_PagesHostState>();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (context, _) => _PagesHost(key: host),
+      ),
+    );
+    host.currentState!.push(60);
+    await tester.pump(); // didPush during this frame's build, then the page
+    final ModalRoute<Object?> route = ModalRoute.of(
+      tester.element(find.byType(_Slow)),
+    )!;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(route.animation!.value, closeTo(16.7 / 300, 0.01));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('... and a quick one with a long pump is left alone', (
+    tester,
+  ) async {
+    final GlobalKey<_PagesHostState> host = GlobalKey<_PagesHostState>();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (context, _) => _PagesHost(key: host),
+      ),
+    );
+    host.currentState!.push(0);
+    await tester.pump();
+    final ModalRoute<Object?> route = ModalRoute.of(
+      tester.element(find.byType(_Slow)),
+    )!;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(route.animation!.value, closeTo(100 / 300, 0.001));
+    await tester.pumpAndSettle();
+  });
+
   tearDown(() => RouteTransition.skipSlowFirstFrame = true);
 
   testWidgets('a slow first frame does not jump the animation ahead', (

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 /// Called after the frame in which a bench page first appears, and when
 /// one is disposed: how the harness knows navigation has landed.
@@ -8,6 +9,23 @@ void Function(int index, int id)? onPageGone;
 /// Whether bench pages are a single text instead of a list of cards, so
 /// a navigation's cost is mostly the router's.
 bool lightPages = false;
+
+/// Builds of bench pages by id, to see which navigations rebuild pages
+/// they don't change.
+final Map<int, int> buildsById = {};
+
+/// Every bench page build.
+int pageBuilds = 0;
+
+/// When set, a new page reports how far its route's animation had moved
+/// on its first moving frame, in milliseconds of the transition: one frame
+/// period if the motion starts smoothly, more if the first frame's build
+/// was skipped over.
+void Function(double ms)? onFirstStep;
+
+/// When set, a new page also reports its first frames as `stamp:ms`
+/// pairs: the frame's vsync time and how far the transition had got.
+void Function(String frames)? onFrameTrace;
 
 /// Called after the frame in which the home page first appears.
 void Function()? onHomeShown;
@@ -55,6 +73,42 @@ class _BenchPageState extends State<BenchPage> {
     );
   }
 
+  bool _sampling = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final void Function(double)? report = onFirstStep;
+    if (report == null || _sampling) return;
+    _sampling = true;
+    final ModalRoute<Object?>? route = ModalRoute.of(context);
+    final Animation<double>? animation = route?.animation;
+    if (route == null || animation == null) return;
+    final double ms = route.transitionDuration.inMicroseconds / 1000;
+    int frames = 0;
+    final List<String> trace = [];
+    void sample(Duration _) {
+      if (!mounted || frames++ > 30) return;
+      final double t = animation.value;
+      if (onFrameTrace != null && trace.length < 8) {
+        final Duration stamp =
+            SchedulerBinding.instance.currentSystemFrameTimeStamp;
+        trace.add(
+          '${(stamp.inMicroseconds / 1000).toStringAsFixed(1)}:${(t * ms).toStringAsFixed(1)}',
+        );
+        if (trace.length == 8 || t >= 1) onFrameTrace!(trace.join(' '));
+      }
+      if (t > 0 && t < 1 && onFrameTrace == null) {
+        report(t * ms);
+        return;
+      }
+      if (t > 0 && t < 1 && trace.length == 1) report(t * ms);
+      WidgetsBinding.instance.addPostFrameCallback(sample);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(sample);
+  }
+
   @override
   void dispose() {
     onPageGone?.call(widget.index, widget.id);
@@ -63,6 +117,8 @@ class _BenchPageState extends State<BenchPage> {
 
   @override
   Widget build(BuildContext context) {
+    pageBuilds++;
+    buildsById.update(widget.id, (n) => n + 1, ifAbsent: () => 1);
     if (lightPages) {
       return ColoredBox(
         color: const Color(0xFFF4F4FA),

@@ -93,17 +93,15 @@ class RouteTransition {
   /// The curve used when none is given.
   static const Curve defaultCurve = Curves.fastEaseInToSlowEaseOut;
 
-  /// Whether a slow first frame is kept out of the animation's clock.
+  /// Whether a slow start is kept out of the animation's clock.
   ///
-  /// A push's first frame builds the new page, at progress 0. On a heavy
-  /// page it can take several frame periods, and the animation would then
-  /// jump ahead by that much on the next frame, so the page appears already
-  /// part-way in. With this on (the default), when that first frame took
-  /// longer than one and a half frame periods, the animation carries on
-  /// from where it
-  /// was instead: it starts slightly later, but from the beginning. Only
-  /// real slowness counts (the time the frame's work took), so a test's
-  /// `pump(duration)` behaves as usual.
+  /// A push's first frames build and first paint the new page. On a heavy
+  /// page that can take several frame periods, and the animation would
+  /// then jump ahead by that much, so the page appears already part-way in.
+  /// With this on (the default), when the first step is longer than two
+  /// frame periods, the animation carries on from where it was instead: it
+  /// starts slightly later, but from the beginning. Only time that really
+  /// passed counts, so a test's `pump(duration)` behaves as usual.
   ///
   /// App-wide; turn it off only to compare.
   static bool skipSlowFirstFrame = true;
