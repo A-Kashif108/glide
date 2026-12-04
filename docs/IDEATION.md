@@ -466,18 +466,20 @@ Goal: better than go_router and auto_route on overall performance and feel, not 
    - It targets the dominant cost: the page build, about 40 ms on the Moto.
    - Prior art: Chrome's `conservative` prerender, React Navigation `preload`, Expo `prefetch`, MAPP (IWQoS 2025).
    - Measure first: the head start from touch-down to touch-up. Then: the push frame's build ms and tap-to-first-motion.
-2. **P2: navigation that is never blocked** (iOS 26).
+2. **P2: navigation that is never blocked** (iOS 26). *Built.*
    - Swiping back or tapping back during a push reverses it from where it is.
    - No route ignores input while it animates, unlike Flutter's ~700 ms after predictive back (#153577).
    - Measure: ms of blocked input after each navigation; target 0.
-3. **P3: route activity states** (Nav3 lifecycle capping).
+3. **P3: route activity states** (Nav3 lifecycle capping). *Built: `RouteActivity`.*
    - A screen can tell whether it is entering, active, covered or leaving, and put off heavy work until its transition settles.
    - Measure: build p90 of transition frames on a page that loads data.
-4. **P4: release covered routes.**
-   - Keep the top two routes built, so predictive back can show the one below.
-   - Deeper ones drop their widgets but keep state (restoration, PageStorage).
-   - Opt-in. Prior art: fragments' `onDestroyView`, react-freeze.
-   - Measure: Dart heap (VM service), and the cost of returning to a dropped route.
+4. **P4: release covered routes.** *Built (`NavController(releaseCovered: true)`), opt-in.*
+   - The top two pages stay built, so predictive back can show the one below.
+   - Deeper pages let go of their widgets until they are about to show again.
+   - Scroll positions survive (the route's page storage); the rest of a page's widget state does not, which is tested. Keep what matters in models.
+   - Pages that host tabs or flows, and routes registered with `keepBuilt: true`, are never released.
+   - Prior art: fragments' `onDestroyView`, react-freeze.
+   - Measure: pages built, and the cost of returning to a released page.
 5. **P5: route data loaders started on intent** (PALOMA, APPx, Remix).
    - A route declares its load; the load starts at prefetch or push, with a freshness policy.
    - Measure: time until content shows.

@@ -154,6 +154,7 @@ class NavStack extends ChangeNotifier {
 
   void _changed() {
     if (_disposed) return;
+    _scheduleRelease();
     // A Navigator can report a removal while it builds; rebuild after.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -166,10 +167,52 @@ class NavStack extends ChangeNotifier {
     controller._stacksChanged();
   }
 
+  // ------------------------------------------------------- releasing pages
+
+  Timer? _releaseTimer;
+
+  /// Releases (or brings back) pages deep in the stack once its routes have
+  /// settled: changing it mid-transition would build a page in the middle
+  /// of an animation. Waits on the routes, not on idle scheduling, which a
+  /// spinner on screen would hold off forever.
+  void _scheduleRelease() {
+    if (!controller.releaseCovered || _releaseTimer != null) return;
+    _releaseTimer = Timer(const Duration(milliseconds: 100), _applyRelease);
+  }
+
+  void _applyRelease() {
+    _releaseTimer = null;
+    if (_disposed) return;
+    final bool settled =
+        !(navigatorKey.currentState?.userGestureInProgress ?? false) &&
+        _entries.every(
+          (e) => !(e.flutterRoute?.animation?.isAnimating ?? false),
+        );
+    if (!settled) {
+      _scheduleRelease();
+      return;
+    }
+    for (int i = 0; i < _entries.length; i++) {
+      final _Entry<Object?> entry = _entries[i];
+      final ModalRoute<Object?>? route = entry.flutterRoute;
+      if (route is! RouteTransitionMixin<Object?>) continue;
+      final bool keep =
+          i >= _entries.length - 2 ||
+          entry.registration.keepBuilt ||
+          entry.children.isNotEmpty;
+      route.keepBuilt = keep ? null : false;
+    }
+  }
+
+  /// How many of its pages are built right now (released ones aren't).
+  @visibleForTesting
+  int get debugBuiltPages => _entries.where((e) => e._mounted).length;
+
   @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _releaseTimer?.cancel();
     for (final _Entry<Object?> entry in _entries) {
       entry.dispose();
     }
@@ -265,13 +308,14 @@ class _EntryScopeState extends State<_EntryScope> {
   @override
   void initState() {
     super.initState();
-    widget.entry.stack.controller._screenShown(widget.entry);
+    widget.entry._screenMounted();
   }
 
   @override
   void dispose() {
-    // After the exit animation: the screen is really gone now.
-    widget.entry.stack.controller._screenGone(widget.entry);
+    // After the exit animation the screen is really gone; or the page was
+    // released while its route stays (it'll be built again).
+    widget.entry._screenUnmounted();
     super.dispose();
   }
 

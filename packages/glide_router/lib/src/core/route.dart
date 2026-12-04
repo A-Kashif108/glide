@@ -132,7 +132,36 @@ class _Entry<R> {
     child: _EntryScope(entry: this),
   );
 
+  /// Whether its screen has been counted as shown (for the module's
+  /// onExit), whether that screen is built right now (a released page's
+  /// isn't), and whether the entry has left its stack.
+  bool _counted = false;
+  bool _mounted = false;
+  bool _disposed = false;
+
+  void _screenMounted() {
+    _mounted = true;
+    if (_counted) return;
+    _counted = true;
+    stack.controller._screenShown(this);
+  }
+
+  void _screenUnmounted() {
+    _mounted = false;
+    // Released while still on its stack: not gone.
+    if (_disposed) _uncount();
+  }
+
+  void _uncount() {
+    if (!_counted) return;
+    _counted = false;
+    stack.controller._screenGone(this);
+  }
+
   void dispose() {
+    _disposed = true;
+    // A released page has no screen left to tell us it went.
+    if (!_mounted) _uncount();
     complete(null);
     for (final NavStack child in children.values) {
       child.dispose();

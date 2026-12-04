@@ -550,6 +550,25 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   bool _disposed = false;
 
+  // --------------------------------------------------------- staying built
+
+  bool? _keepBuilt;
+
+  /// Whether this route's page stays built while something covers it,
+  /// overriding [maintainState]; null (the default) uses the route's own
+  /// setting.
+  ///
+  /// A router sets it to false to release pages deep in a stack (their
+  /// widgets go, their scroll positions stay in the route's page storage)
+  /// and back to null before they are about to show again. A released
+  /// page is built again when it becomes visible.
+  bool? get keepBuilt => _keepBuilt;
+  set keepBuilt(bool? value) {
+    if (value == _keepBuilt) return;
+    _keepBuilt = value;
+    if (!_disposed && isActive) changedInternalState();
+  }
+
   @override
   void changedInternalState() {
     super.changedInternalState();
@@ -816,14 +835,15 @@ class TransitionPageRoute<T> extends PageRoute<T> with RouteTransitionMixin<T> {
     this.presentation = const PagePresentation(),
     super.settings,
     super.requestFocus,
-    this.maintainState = true,
+    bool maintainState = true,
     super.fullscreenDialog,
     super.allowSnapshotting,
     bool? barrierDismissible,
     bool? opaque,
     Color? barrierColor,
     String? barrierLabel,
-  }) : _transition = transition,
+  }) : _maintainState = maintainState,
+       _transition = transition,
        _barrierDismissible = barrierDismissible,
        _opaque = opaque,
        _barrierColor = barrierColor,
@@ -846,8 +866,12 @@ class TransitionPageRoute<T> extends PageRoute<T> with RouteTransitionMixin<T> {
   @override
   final RoutePresentation presentation;
 
+  final bool _maintainState;
+
+  /// Whether the page stays built while covered: [keepBuilt] if a router
+  /// set it, otherwise as constructed.
   @override
-  final bool maintainState;
+  bool get maintainState => keepBuilt ?? _maintainState;
 
   @override
   bool get opaque => _opaque ?? presentation.opaque;
@@ -978,7 +1002,7 @@ class _PageBasedTransitionRoute<T> extends PageRoute<T>
   Widget buildContent(BuildContext context) => _page.child;
 
   @override
-  bool get maintainState => _page.maintainState;
+  bool get maintainState => keepBuilt ?? _page.maintainState;
 
   @override
   bool get fullscreenDialog => _page.fullscreenDialog;

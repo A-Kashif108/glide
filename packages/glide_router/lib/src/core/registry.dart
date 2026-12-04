@@ -77,6 +77,9 @@ class NavRegistry {
   ///   nearest stack and every other presentation (sheets, dialogs...) on
   ///   the root one, above tabs.
   /// - [name] names it in logs; the route's type by default.
+  /// - [keepBuilt] keeps its page built while deeply covered, when the
+  ///   controller releases covered pages ([NavController.releaseCovered]):
+  ///   for screens that are costly to build again, such as a map.
   void add<T extends NavRoute<Object?>>(
     NavRouteBuilder<T> builder, {
     RouteTransition? transition,
@@ -89,6 +92,7 @@ class NavRegistry {
     String? name,
     List<NavRoute<Object?>> Function(T route)? tabsOf,
     int initialTab = 0,
+    bool keepBuilt = false,
   }) {
     assert(
       transition == null || transitionFor == null,
@@ -124,6 +128,7 @@ class NavRegistry {
       link: erased,
       tabsOf: tabsOf == null ? null : (route) => tabsOf(route as T),
       initialTab: initialTab,
+      keepBuilt: keepBuilt,
       name: name ?? '$T',
       level: level,
       build: (context, route) => builder(context, route as T),
@@ -286,6 +291,7 @@ class _Registration {
     required this.link,
     required this.tabsOf,
     required this.initialTab,
+    required this.keepBuilt,
     required this.name,
     required this.level,
     required this.build,
@@ -298,6 +304,7 @@ class _Registration {
   final _ErasedLink? link;
   final List<NavRoute<Object?>> Function(NavRoute<Object?> route)? tabsOf;
   final int initialTab;
+  final bool keepBuilt;
   final String name;
 
   String get module => owner?.name ?? 'the app';

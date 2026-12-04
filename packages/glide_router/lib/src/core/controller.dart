@@ -15,12 +15,16 @@ part of '../core.dart';
 /// stack the user is looking at (the open tab, the running flow).
 class NavController implements Nav {
   /// Registers every module's routes and opens [initial].
+  ///
+  /// With [releaseCovered], pages deep in a stack let go of their widgets
+  /// (see [NavController.releaseCovered]).
   NavController({
     required List<NavModule> modules,
     required NavRoute<Object?> initial,
     List<NavGuard> guards = const [],
     Listenable? refreshGuards,
     NavRoute<Object?>? Function(Uri link)? onUnknownLink,
+    this.releaseCovered = false,
   }) : _guards = guards,
        _refresh = refreshGuards,
        _onUnknownLink = onUnknownLink {
@@ -30,6 +34,21 @@ class NavController implements Nav {
     root = NavStack._(this, label: 'root').._add(initial);
     _refresh?.addListener(_recheckGuards);
   }
+
+  /// Whether pages more than one below the top of their stack let go of
+  /// their widgets until they are about to show again, as Android does
+  /// with fragments' views. It saves the memory and the frame work of
+  /// keeping every page of a deep stack built.
+  ///
+  /// The top page and the one below it always stay built, so a back
+  /// gesture can show the page underneath at once. So do pages that host
+  /// tabs or flows, and routes registered with `keepBuilt: true`.
+  ///
+  /// A released page's scroll positions are kept (in its route's page
+  /// storage); the rest of its widgets' state is not, so keep what matters
+  /// in your models. It is built again once the pages above it have
+  /// settled, or when it becomes visible.
+  final bool releaseCovered;
 
   final List<NavGuard> _guards;
   final Listenable? _refresh;
