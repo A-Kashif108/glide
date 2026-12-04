@@ -437,8 +437,54 @@ Tracked until fixed; each must be resolved or documented as a limit before publi
 | G2 | **iOS 27 apps need a link bridge** | Without it, iOS ignores deep links (cold and warm) | Flutter 3.35 delivers links from the app delegate, which UIScene apps never receive | `LinkSceneDelegate` in the example (`ios/Runner/AppDelegate.swift`); document it for apps; drop when Flutter forwards scene URL opens. |
 | G3 | ~~Reveal transitions on a surface are clipped to it~~ **Resolved (M4)** | A blob into a sheet appears from the sheet's edge | The reveal acts on the presented surface | `RouteTransitions.containerTransform` grows the tapped widget into a sheet or dialog (or a page): it starts outside the surface and ends on it. Reveal shapes (blob, morph) stay clipped to a surface; use the container transform there. |
 | G4 | **No sheet detents** | Half/full snap points | Not built | M4 or later. |
-| G5 | **The first frame of a push builds the whole page** | One slow frame on heavy pages (both phones) | A page-build cost, not the transition's | Measure pre-building one frame ahead (M5). |
+| G5 | **The first frame of a push builds the whole page** — *motion part resolved (M5)* | One slow frame on heavy pages (both phones); the animation then jumped ahead by the stall (Moto: first motion frame 33–50 ms into the transition, for every router) | A page-build cost. Routes pushed through the Pages API start their ticker mid-frame, so the build counted as animation time | The route's controller now keeps a real stall out of the clock (`RouteTransition.skipSlowFirstFrame`): first motion frame at one frame period (11 ms on the Moto). The build itself remains; building ahead on intent (§11, P1) is the plan for it. |
 
 ## 10. Open questions
 
 1. **Final names** for the router and transitions packages.
+
+## 11. Performance and feel plan (proposal, 2026-12-04)
+
+Goal: better than go_router and auto_route on overall performance and feel, not only speed. Based on the comparison on both phones (`docs/benchmarks`) and the research in `docs/RESEARCH.md`.
+
+**Where glide stands now**
+
+| Axis | glide | Measured |
+|---|---|---|
+| Push/pop/link on light pages | Level | All three within 1 ms; a Navigator-bound cost |
+| Deep stacks | **Ahead of go_router** | go_router rebuilds every covered page (20 builds per push and pop at depth 10). On the Moto at depth 10, a pop takes 62 ms against glide's 27; on the iPhone, 26 against 7. auto_route stays flat like glide |
+| Startup (setup + first page) | **Ahead** | Moto: 25 ms; go_router 31; auto_route 37 |
+| Smooth start after a slow build | **Ahead** | First motion frame on the Moto: 11 ms in, against 50 ms for the others' default transitions. go_router apps get it too through `TransitionPage` |
+| Frame cost while animating | Level | Same build and raster times when all three use the same transition |
+| Code size | Middle | Package 110 KB + 635 B/route; go_router 76 KB + 312 B; auto_route 85 KB + 1,740 B |
+| Memory of deep stacks | Level (all keep every page built) | RSS deltas too noisy to rank |
+
+**Ranked improvements** (each with how it would be measured):
+
+1. **P1: build the destination on intent.** Start building the route offstage on pointer-down, or when `nav.prefetch(route)` is called, and use the built page when the push commits.
+   - It is cancelled if the tap is, capped at 1–2 builds, runs no guards until commit, and is opt-in per route because `initState` runs early.
+   - It targets the dominant cost: the page build, about 40 ms on the Moto.
+   - Prior art: Chrome's `conservative` prerender, React Navigation `preload`, Expo `prefetch`, MAPP (IWQoS 2025).
+   - Measure first: the head start from touch-down to touch-up. Then: the push frame's build ms and tap-to-first-motion.
+2. **P2: navigation that is never blocked** (iOS 26).
+   - Swiping back or tapping back during a push reverses it from where it is.
+   - No route ignores input while it animates, unlike Flutter's ~700 ms after predictive back (#153577).
+   - Measure: ms of blocked input after each navigation; target 0.
+3. **P3: route activity states** (Nav3 lifecycle capping).
+   - A screen can tell whether it is entering, active, covered or leaving, and put off heavy work until its transition settles.
+   - Measure: build p90 of transition frames on a page that loads data.
+4. **P4: release covered routes.**
+   - Keep the top two routes built, so predictive back can show the one below.
+   - Deeper ones drop their widgets but keep state (restoration, PageStorage).
+   - Opt-in. Prior art: fragments' `onDestroyView`, react-freeze.
+   - Measure: Dart heap (VM service), and the cost of returning to a dropped route.
+5. **P5: route data loaders started on intent** (PALOMA, APPx, Remix).
+   - A route declares its load; the load starts at prefetch or push, with a freshness policy.
+   - Measure: time until content shows.
+6. **P6: gestures and motion detail.**
+   - Swipe back from anywhere in the content, giving way to scrolling (iOS 26).
+   - Springs keep the finger's velocity.
+   - Material's predictive back numbers.
+   - M3 Expressive spring tokens as presets.
+7. **P7: monitor metrics.** Hitch-time ratio (ms/s, Apple's thresholds), worst-5% frame rate (CHI 2023), and tap-to-first-motion against the 100 ms budget.
+8. **P8: sheet detents** (G4).

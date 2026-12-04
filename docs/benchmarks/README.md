@@ -61,6 +61,36 @@ The case for glide_router is its features (typed results, modules, flows, transi
 
 Raw lines: rerun the app (see its README).
 
+### Smooth start (same app, 2026-12-04)
+
+How far the transition had got on its first moving frame, in ms of the transition. One frame period (16.7 ms on the Moto, 8.3 ms on the iPhone) means the motion started smoothly; more means the page's build was counted as animation time, so it appeared part-way in. Pushes onto the heavy page; median p50 / p90 of three runs. "Same transition" runs glide_transitions' adaptive preset on all three routers, so go_router and auto_route get the fix too; "without the fix" sets `RouteTransition.skipSlowFirstFrame = false`.
+
+| Phone | Router | Its default transition | Same transition | Same, without the fix |
+|---|---|---|---|---|
+| moto g06 power | glide_router | **11 / 11** | 11 / 11 | 50 / 67 |
+| | go_router | 50 / 67 | 11 / 11 | 50 / 67 |
+| | auto_route | 50 / 67 | 11 / 11 | 50 / 67 |
+| iPhone 16 Pro | glide_router | **8 / 8** | 8 / 8 | 8 / 25 |
+| | go_router | 8 / 25 | 8 / 8 | 17 / 25 |
+| | auto_route | 25 / 25 | 8 / 8 | 17 / 25 |
+
+Pages pushed through the Pages API start their animation in the middle of a frame. The ticker then counts from that frame, and the page is built in that same frame (about 40 ms on the Moto), so without the fix the first moving frame is already 50 ms in. The Moto's first step reads 11 ms rather than 16.7 because the fix takes its frame period from the refresh rate the phone reports (90 Hz), not the 60 Hz it actually runs at.
+
+### Deep stacks (same app, 2026-12-04)
+
+The pages underneath are the same heavy, non-const page as the one pushed (go_router builds each page from its path parameters, so its builders can't be const). For stacks of 1, 5 and 10 pages, ten pushes and pops of one more page were timed. "Rebuilds" counts how often the pages underneath were built again per push and pop. Medians of three runs; times in ms.
+
+| Phone | Router | Depth | Push | Pop | Push frame build p50 | Rebuilds of pages underneath |
+|---|---|---|---|---|---|---|
+| moto g06 power | glide_router | 1 / 5 / 10 | 48 / 53 / 53 | 22 / 25 / 27 | 2.8 / 3.0 / 3.4 | 0 / 0 / 0 |
+| | go_router | 1 / 5 / 10 | 58 / 63 / **81** | 28 / 45 / **62** | 6.8 / 21.9 / **33.2** | 2 / 10 / **20** |
+| | auto_route | 1 / 5 / 10 | 55 / 53 / 56 | 25 / 25 / 25 | 3.0 / 3.6 / 3.3 | 0 / 0 / 0 |
+| iPhone 16 Pro | glide_router | 1 / 5 / 10 | 18 / 18 / 19 | 7 / 8 / 7 | 1.6 / 1.5 / 1.7 | — |
+| | go_router | 1 / 5 / 10 | 18 / 24 / **24** | 8 / 17 / **26** | 2.6 / 8.2 / **14.8** | 0 / 8 / **18** |
+| | auto_route | 1 / 5 / 10 | 11 / 18 / 18 | 8 / 8 / 7 | 1.4 / 1.4 / 1.5 | — |
+
+go_router calls every page's builder on each navigation (it rebuilds its `Page` list), so each screen in the stack is built again; Flutter closed this as working as intended (flutter/flutter #144511). glide_router keeps each route's page, and so does auto_route: their cost doesn't grow with depth. (—: the iPhone run's rebuild count had a bug, since fixed, that made these two read negative. The Moto run used the fixed count; their flat build times on the iPhone show the same.)
+
 ## Results
 
 ### moto g06 power, 2026-12-02 (commit `bbdfb55`)
