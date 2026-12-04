@@ -395,7 +395,7 @@ These are hypotheses to measure, not claims.
 | Push/pop rebuilds only the pages that changed; screens don't rebuild when unrelated navigation state changes. | Widget tests that count builds per push/pop. |
 | Composited transitions plus optional snapshotting keep heavy pages under the frame budget. | `integration_test` + `traceAction` + `TimelineSummary` in profile mode: p90/p99 build and raster times per preset for push, pop and gesture. |
 | Startup doesn't grow with the number of modules. | Startup trace with 1 vs 50 registered modules. |
-| Faster than the alternatives. | A comparison app with the same screens on go_router and auto_route (M5). |
+| Faster than the alternatives. | A comparison app with the same screens on go_router and auto_route (M5). **Measured 2026-12-04: no difference.** Push, pop and link times match go_router and auto_route within 1 ms on both phones, and glide_router's setup with 500 routes in 50 modules is 4–15 ms. The claim is "as fast", not "faster" (see `docs/benchmarks`). |
 
 ---
 

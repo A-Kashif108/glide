@@ -1,0 +1,26 @@
+name: compare_app
+description: The same 500 routes and page on glide_router, go_router and auto_route, to compare what each router costs.
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  glide_router:
+  glide_transitions:
+  go_router: ^17.2.3
+  auto_route: ">=11.0.0 <11.2.0" # 11.2 needs a newer Flutter than 3.35
+
+dev_dependencies:
+  auto_route_generator: ^10.0.0
+  build_runner: ^2.4.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

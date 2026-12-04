@@ -24,6 +24,43 @@ Each preset writes `example/app/build/transition_<preset>.json`. In each file, t
 | iPhone (120 Hz) | High end, 8.3 ms frame budget |
 | moto g06 power (Android 15, 60 Hz) | Low end, 16.7 ms frame budget. Its panel supports 90 Hz and Flutter reports 90, but the system holds it at 60; `NavigationMonitor` measures the real period from vsync times. |
 
+## Router comparison (M5), 2026-12-04
+
+`benchmark/compare_app` holds the same 500 routes (`/r<k>/:id`) and the same page on **glide_router**, **go_router 17.2.3** and **auto_route 11.1.0** (11.2 needs a newer Flutter than 3.35). One profile build runs each router three times, in a rotating order. glide_router's routes are split across 50 modules.
+
+All three sit on Flutter's Navigator and Pages API, so the expectation was that they would come out close. They did.
+
+How each number is measured:
+
+- **Setup:** constructing the router with its 500 routes.
+- **Start:** from `runApp` until the home page has been built.
+- **Push, pop, link:** from the call until the frame in which the page is built (or the old one disposed). These run with no animation, so they time the router's own work plus building the page. Each is the median of the three runs' p50s.
+  - On a **heavy** page (a list of cards), building the page dominates.
+  - On a **light** page (one text), the router's work and the wait for the next frame dominate.
+- **Link:** opening `/r<k>/<id>`, which replaces the stack with home and the page on top. That is glide_router's `openLink`, go_router's `go` and auto_route's `navigatePath` with prefix matches.
+- **Animated build/raster p90:** frames while pushing and popping with each router's default transition. These are not the same transitions (glide_router's adaptive preset; Material's for the others), so read them as "no router adds frame cost", not as a contest.
+
+Times in ms.
+
+| Phone | Router | Setup | Start | Push (heavy) | Push (light) | Pop (light) | Link (light) | Animated build p90 | Animated raster p90 |
+|---|---|---|---|---|---|---|---|---|---|
+| iPhone 16 Pro (120 Hz) | glide_router | 3.8 | 3.6 | 10.2 | 5.3 | 3.8 | 4.5 | 0.6 | 0.8 |
+| | go_router | 4.3 | 3.4 | 17.5 | 5.2 | 3.7 | 4.5 | 0.5 | 0.7 |
+| | auto_route | 2.3 | 12.2 | 10.8 | 5.2 | 3.8 | 4.5 | 0.5 | 0.7 |
+| moto g06 power (60 Hz) | glide_router | 14.5 | 10.9 | 52.2 | 24.3 | 19.5 | 21.8 | 4.4 | 5.8 |
+| | go_router | 19.8 | 11.1 | 53.1 | 25.2 | 18.9 | 21.8 | 3.8 | 4.8 |
+| | auto_route | 7.3 | 29.2 | 56.0 | 24.6 | 19.2 | 21.7 | 3.7 | 4.7 |
+
+**Result: no measurable difference in navigation speed.**
+
+- On light pages, a push, pop or link takes the same time with every router on each phone, within 1 ms. Most of that time is waiting for the next frame.
+- The heavy-page push is the time to build the page. On the iPhone its p50 lands on either the first or the second frame (10 or 17 ms), whichever router does the push.
+- The one difference is at start: auto_route's first page takes longer to appear (12 and 29 ms against 3–11 ms). glide_router's setup, with 50 modules and 500 routes, is 4 ms on the iPhone and 15 ms on the Moto.
+
+The case for glide_router is its features (typed results, modules, flows, transitions, gestures), not raw speed. The router costs no more than the others.
+
+Raw lines: rerun the app (see its README).
+
 ## Results
 
 ### moto g06 power, 2026-12-02 (commit `bbdfb55`)
