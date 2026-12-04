@@ -7,9 +7,20 @@
 //   xcrun devicectl device process launch --device <id> --terminate-existing dev.example.exampleApp
 //   xcrun devicectl device copy from --device <id> --domain-type appDataContainer \
 //     --domain-identifier dev.example.exampleApp --source tmp --destination shots
+//
+// On Android:
+//
+//   flutter build apk --profile -t lib/shader_check_main.dart
+//   adb install -r build/app/outputs/flutter-apk/app-profile.apk
+//   adb shell am start -n dev.example.example_app/.MainActivity
+//
+// then read the frames from `adb logcat -s flutter`: lines `FRAME <name>
+// <base64 chunk>`, ending with `FRAME <name> end`.
 
 import 'dart:async';
-import 'dart:io' show Directory, File, stderr;
+import 'dart:convert' show base64Encode;
+import 'dart:io' show Directory, File, Platform, stderr;
+import 'dart:math' as math;
 import 'dart:typed_data' show ByteData;
 import 'dart:ui' as ui;
 
@@ -26,6 +37,13 @@ import 'routes.dart';
 final NavController _nav = createNav();
 final List<String> _lines = [];
 final GlobalKey _screen = GlobalKey();
+
+/// Where to write: the app's temp directory.
+final Directory _dir = Directory.systemTemp;
+
+/// Frames to print to the log at the end on Android, where a profile
+/// build's files can't be pulled.
+final Map<String, List<int>> _frames = {};
 
 void main() {
   _out('main');
@@ -73,6 +91,19 @@ Future<void> _shots() async {
     _nav.pop();
     await _wait(1200);
   }
+  // Printed after the transitions, so logging can't slow them.
+  for (final MapEntry<String, List<int>> frame in _frames.entries) {
+    final String data = base64Encode(frame.value);
+    for (int i = 0; i < data.length; i += 900) {
+      // ignore: avoid_print
+      print(
+        'FRAME ${frame.key} ${data.substring(i, math.min(i + 900, data.length))}',
+      );
+      if (i % 90000 == 0) await _wait(50);
+    }
+    // ignore: avoid_print
+    print('FRAME ${frame.key} end');
+  }
   _out('done');
 }
 
@@ -90,9 +121,9 @@ Future<void> _shot(String name) async {
   final ui.Image image = await screen.toImage();
   final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
-  File(
-    '${Directory.systemTemp.path}/$name.png',
-  ).writeAsBytesSync(png!.buffer.asUint8List());
+  final List<int> bytes = png!.buffer.asUint8List();
+  File('${_dir.path}/$name.png').writeAsBytesSync(bytes);
+  if (Platform.isAndroid) _frames[name] = bytes;
   _out('shot $name');
 }
 
@@ -108,7 +139,7 @@ void _out(String line) {
 }
 
 void _flush() => File(
-  '${Directory.systemTemp.path}/shaders.log',
+  '${_dir.path}/shaders.log',
 ).writeAsStringSync('${_lines.join('\n')}\n');
 
 Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));

@@ -96,14 +96,11 @@ M4 is done when the example app shows all of these and tests cover them:
 3. **Phase B presets:** flip, door, carousel, cube (moved into the package, keeping its catalogue id), wipe, depth parallax, blur scrim; each tested at 0, 0.5 and 1 like Phase A, and benchmarked.
 4. **Shader add-on package** (`waypoint_shaders`, so apps that don't use shaders don't ship them): dissolve, ripple, pixelate, page curl, glitch, with a fallback where shader filters aren't supported; checked on both phones.
 
-Status (2026-12-04): parts 1 to 4 are built and covered by tests. On the iPhone:
+Status (2026-12-04): **done.** Parts 1 to 4 are built, covered by tests and checked on both phones:
 
-- the device check passes;
-- shared-element frame times are recorded;
-- the expressive presets are benchmarked;
-- the shader presets are benchmarked and each one is seen drawing mid-transition.
-
-Left: the same checks on the Moto (shared elements, expressive presets, shader presets).
+- **Device check:** passes on the iPhone (edge swipes) and on the Moto (system back). On the Moto it adds predictive back driving a shared-element flight half-way, then cancelled and committed.
+- **Benchmarks:** shared-element flights, the expressive presets and the shader presets, on both phones.
+- **Shaders:** each one seen drawing mid-transition on both phones (Impeller on Metal and on Vulkan).
 
 ## 3. Architecture (proposal)
 
@@ -424,7 +421,7 @@ These are hypotheses to measure, not claims.
 | M1 | Animation engine (§2), plus presentations and observability. **Done** (2026-12-03): every exit criterion met, benchmarked on both phones, predictive back checked on Android. |
 | M2 | Typed multi-module router: routes, modules, results, flows, tabs. Example app restructured with contract packages. **Done** (2026-12-03), checked on the moto g06 power (back key, predictive back, tabs, flow) and the iPhone 16 Pro (`lib/device_check_main.dart`: 20 scripted checks of edge swipes in tabs, sheets and flows, all passing; 3 frames over the 8.3 ms budget in 14 transitions). |
 | M3 | Guards, deep links, lazy modules, state restoration. **Done** (2026-12-03): guards, links, lazy modules and restoration, checked on the phones (links on both; restoration on Android; restoration on iOS 27 needs Flutter's scene support). |
-| M4 | Animation phases B and C, shared elements, shader add-on package. |
+| M4 | Animation phases B and C, shared elements, shader add-on package. **Done** (2026-12-04): shared elements, the container transform (G3), the expressive presets and `waypoint_shaders`, checked and benchmarked on both phones (see §2a). |
 | M5 | Comparative benchmarks, docs, migration guide, final names, publish 0.1.0. |
 | Later | Web URL sync, pinch-to-close, optional code generator. |
 

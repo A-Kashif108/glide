@@ -1,5 +1,7 @@
 // A self-driving check of the example app on a device you can't script
 // from outside (iOS 27). It taps and swipes with synthetic touches, checks
+// (on Android, where back is the system's, it sends a system back instead
+// of an edge swipe),
 // the router's state and navigation events, and writes PASS/FAIL lines to
 // `check.log` in the app's temporary directory (and to the console):
 //
@@ -18,6 +20,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:waypoint/waypoint.dart';
 
 import 'main.dart';
@@ -44,6 +47,7 @@ Future<void> _run() async {
     await _flowSwipes();
     await _tabs();
     await _sharedElements();
+    if (_android) await _predictiveBack();
   } catch (error, stack) {
     _check('no exception', false, '$error\n$stack');
   }
@@ -65,12 +69,14 @@ Future<void> _profileSwipeBack() async {
   await _wait(1200);
   _check('edge swipe closes profile', _nav.root.routes.length == 1);
   _check(
-    '... reported as a swipe',
+    _android ? '... reported as a pop' : '... reported as a swipe',
     _events
         .skip(before)
         .whereType<RouteChanged>()
         .any(
-          (e) => e.action == NavigationAction.pop && e.cause == PopCause.swipe,
+          (e) =>
+              e.action == NavigationAction.pop &&
+              (_android || e.cause == PopCause.swipe),
         ),
   );
 }
@@ -115,10 +121,13 @@ Future<void> _flowSwipes() async {
   await _wait(1200);
   _check('edge swipe goes back one step', _visible('Send to'));
   _check('... still in the flow', _nav.root.routes.length == 2);
-  await _edgeSwipe();
-  await _wait(1200);
-  // A cover has no swipe by default: the flow stays.
-  _check('a cover ignores the swipe on its first step', _visible('Send to'));
+  if (!_android) {
+    await _edgeSwipe();
+    await _wait(1200);
+    // A cover has no swipe by default: the flow stays. (System back on
+    // Android closes it, as it should.)
+    _check('a cover ignores the swipe on its first step', _visible('Send to'));
+  }
   await _tap('Ada');
   await _wait(1200);
   await _tap('£20');
@@ -178,6 +187,68 @@ Future<void> _sharedElements() async {
   await _edgeSwipe();
   await _wait(1200);
   _check('back home', _nav.root.routes.length == 1 && _flights() == 0);
+}
+
+/// Android's predictive back drives a flight part-way: cancelled, the
+/// card stays on the page above; committed, it lands back in the list.
+Future<void> _predictiveBack() async {
+  await _tap('Activity 1');
+  await _wait(1200);
+  _check(
+    'predictive back: the activity page is open',
+    _nav.root.routes.length == 2,
+  );
+  await _backGesture(0.5);
+  _check('... half way, the card is in flight', _flights() == 1);
+  await _gesture('cancelBackGesture');
+  await _wait(1000);
+  _check(
+    '... cancelled: still open, nothing in flight',
+    _nav.root.routes.length == 2 && _flights() == 0,
+  );
+  final int before = _events.length;
+  await _backGesture(0.5);
+  await _gesture('commitBackGesture');
+  await _wait(1200);
+  _check(
+    '... committed: back in the list, nothing in flight',
+    _nav.root.routes.length == 1 && _flights() == 0 && _visible('Activity 1'),
+  );
+  _check(
+    '... reported as predictive back',
+    _events
+        .skip(before)
+        .whereType<RouteChanged>()
+        .any((e) => e.cause == PopCause.predictiveBack),
+  );
+}
+
+/// Starts a predictive back gesture from the left edge and moves it to
+/// [progress], as Android reports one.
+Future<void> _backGesture(double progress) async {
+  Map<String, Object?> event(double p) => {
+    'touchOffset': [8.0 + 200 * p, 400.0],
+    'progress': p,
+    'swipeEdge': 0,
+  };
+  await _gesture('startBackGesture', event(0));
+  for (double p = 0.05; p <= progress + 1e-9; p += 0.05) {
+    await _wait(16);
+    await _gesture('updateBackGestureProgress', event(p));
+  }
+  await _wait(100);
+}
+
+Future<void> _gesture(String method, [Object? arguments]) {
+  final Completer<void> done = Completer<void>();
+  ServicesBinding.instance.channelBuffers.push(
+    SystemChannels.backGesture.name,
+    SystemChannels.backGesture.codec.encodeMethodCall(
+      MethodCall(method, arguments),
+    ),
+    (_) => done.complete(),
+  );
+  return done.future;
 }
 
 /// Shared element flights on screen now.
@@ -277,8 +348,23 @@ Future<void> _tap(String text) async {
   await _drag(rect.center, rect.center, const Duration(milliseconds: 50));
 }
 
-/// From the left edge across, as a finger does to go back on iOS.
-Future<void> _edgeSwipe() {
+final bool _android = defaultTargetPlatform == TargetPlatform.android;
+
+/// Goes back as a user would: from the left edge across on iOS, the
+/// system back on Android.
+Future<void> _edgeSwipe() async {
+  if (_android) {
+    // As the back button arrives: a popRoute message on the navigation
+    // channel.
+    ServicesBinding.instance.channelBuffers.push(
+      SystemChannels.navigation.name,
+      SystemChannels.navigation.codec.encodeMethodCall(
+        const MethodCall('popRoute'),
+      ),
+      (_) {},
+    );
+    return;
+  }
   final Size size =
       WidgetsBinding.instance.platformDispatcher.implicitView!.physicalSize /
       WidgetsBinding.instance.platformDispatcher.implicitView!.devicePixelRatio;

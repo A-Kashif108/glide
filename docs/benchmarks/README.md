@@ -131,7 +131,7 @@ Same method as the iPhone preset table (3 rounds of push → pop and push → sw
 | depth | 695 | 0.9 | 3.7 | 2.9 | 7.1 | 1 | 3 |
 | parallax + blurScrim | 631 | 1.0 | 4.9 | 3.7 | 8.1 | 0 | 6 |
 
-Carousel (two pages turned and scaled in 3D) and the blur (a full-page blur per frame, documented as expensive) cost the most; both stay mostly inside budget on this phone. Not yet run on the Moto.
+Carousel (two pages turned and scaled in 3D) and the blur (a full-page blur per frame, documented as expensive) cost the most; both stay mostly inside budget on this phone.
 
 ### Shader presets (M4, `waypoint_shaders`), iPhone 16 Pro, 2026-12-04
 
@@ -147,7 +147,31 @@ Same method; parallax and blurScrim ran first as a reference. Budget 8.3 ms.
 | glitch | 752 | 1.2 | 2.3 | 2.1 | 3.2 | 2 | 0 |
 | pageCurl | 928 | 1.1 | 2.4 | 2.3 | 3.2 | 0 | 0 |
 
-The shaders cost less than a blur. Only the filter changes each frame and the page's picture is reused, so build time stays at about 1 ms. The few missed builds are the first frame of a push, which builds the heavy page, as they are for every preset. Frames were also captured mid-transition on the phone (`lib/shader_check_main.dart`) to confirm each effect draws. Not yet run on the Moto.
+The shaders cost less than a blur. Only the filter changes each frame and the page's picture is reused, so build time stays at about 1 ms. The few missed builds are the first frame of a push, which builds the heavy page, as they are for every preset. Frames were also captured mid-transition on the phone (`lib/shader_check_main.dart`) to confirm each effect draws.
+
+### M4 presets and flights, moto g06 power, 2026-12-04
+
+Same method: expressive and shader presets with 3 rounds each onto the heavy page, then `flight` / `noflight`. Impeller on Vulkan; budget 16.7 ms (60 Hz measured; the phone reports 90). Times in ms.
+
+| Scenario | Frames | Build p90 | Build p99 | Raster p90 | Raster p99 | Missed (build) | Missed (raster) |
+|---|---|---|---|---|---|---|---|
+| parallax (reference) | 341 | 2.7 | 22.1 | 11.4 | 18.4 | 6 | 6 |
+| cube | 402 | 2.6 | 21.6 | 9.4 | 17.2 | 6 | 7 |
+| flip | 429 | 5.5 | 37.0 | 8.5 | 15.2 | 9 | 3 |
+| door | 406 | 5.9 | 35.5 | 9.0 | 10.9 | 7 | 0 |
+| carousel | 435 | 5.7 | 37.3 | 13.5 | 21.6 | 7 | 15 |
+| wipe | 381 | 5.5 | 36.1 | 8.3 | 10.1 | 6 | 0 |
+| depth | 363 | 5.4 | 37.6 | 10.5 | 16.8 | 10 | 5 |
+| parallax + blurScrim | 347 | 6.2 | 35.5 | 14.0 | 26.1 | 9 | 13 |
+| dissolve | 467 | 5.5 | 35.7 | 10.0 | 15.7 | 6 | 3 |
+| ripple | 521 | 5.3 | 22.1 | 9.2 | 14.1 | 6 | 1 |
+| pixelate | 433 | 5.6 | 39.4 | 8.9 | 11.2 | 6 | 1 |
+| glitch | 405 | 5.8 | 37.4 | 9.9 | 15.1 | 6 | 1 |
+| pageCurl | 492 | 5.6 | 39.3 | 8.9 | 10.0 | 6 | 1 |
+| flight | 235 | 6.6 | 15.6 | 7.2 | 15.3 | 1 | 2 |
+| noflight | 235 | 4.7 | 15.3 | 5.6 | 7.8 | 0 | 0 |
+
+The 6 or so missed builds in every preset row are the first frame of each of the 6 pushes, which builds the heavy page, the same for every preset. The shaders cost about what a plain parallax does. Carousel and the blur are the expensive ones on this phone, as on the iPhone, and miss frames while rastering: keep them for moments that should stand out. A shared-element flight adds about 1.5 ms of raster at p90; the missed frames are its first flight.
 
 ### Fluid showcase (blob + reacting elements), moto g06 power
 
