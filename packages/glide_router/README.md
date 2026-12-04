@@ -172,7 +172,7 @@ A module that lists the route types other features open (`routeTypes`) registers
 <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
 ```
 
-**iOS.** Add your URL scheme (or associated domains) and `FlutterDeepLinkingEnabled` to `Info.plist`. Apps on the UIScene lifecycle (required from iOS 27) also need a small bridge with Flutter 3.35, which delivers links from the app delegate that scene-based apps never receive: copy `LinkSceneDelegate` from the example's [`AppDelegate.swift`](https://github.com/A-Kashif108/glide/blob/main/example/app/ios/Runner/AppDelegate.swift) and name it as the scene delegate (`UISceneDelegateClassName`) in the scene manifest of your `Info.plist`. It forwards cold and warm links to the router, retrying until the router is listening. Expect to remove it once Flutter forwards scene URL opens itself.
+**iOS.** Add your URL scheme (or associated domains) and `FlutterDeepLinkingEnabled` to `Info.plist`. Apps on the UIScene lifecycle (required from iOS 27) need nothing more on Flutter 3.47 or later, which forwards scene URL opens to the router itself. On earlier Flutter versions (3.35 delivers links from the app delegate, which scene-based apps never receive) they need a small bridge: copy `LinkSceneDelegate` from the example's [`AppDelegate.swift`](https://github.com/A-Kashif108/glide/blob/main/example/app/ios/Runner/AppDelegate.swift) and name it as the scene delegate (`UISceneDelegateClassName`) in the scene manifest of your `Info.plist`. It forwards cold and warm links to the router, retrying until the router is listening. Expect to remove it once Flutter forwards scene URL opens itself.
 
 ## Known limits
 
