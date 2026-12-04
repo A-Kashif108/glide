@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'back_gesture.dart';
+import 'first_frame.dart';
 import 'monitor.dart';
 import 'predictive_back.dart';
 import 'presentation.dart';
@@ -40,6 +41,16 @@ mixin RouteTransitionMixin<T> on PageRoute<T>
 
   @override
   Duration get transitionDuration => transition.duration;
+
+  // A slow first frame (building the page) doesn't eat into the motion;
+  // see RouteTransition.skipSlowFirstFrame.
+  @override
+  AnimationController createAnimationController() => AnimationController(
+    duration: transitionDuration,
+    reverseDuration: reverseTransitionDuration,
+    debugLabel: debugLabel,
+    vsync: FirstFrameCatchUp(navigator!),
+  );
 
   @override
   Duration get reverseTransitionDuration =>
