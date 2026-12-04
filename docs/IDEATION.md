@@ -466,7 +466,10 @@ Goal: better than go_router and auto_route on overall performance and feel, not 
    - The push (on tap) runs the guards, then starts the transition without building the page.
    - Back, links, guard re-checks, another push, a drag or a touch with no tap drop it unseen.
    - Moving a pre-built page into the route (GlobalKey) was rejected: Flutter rebuilds every widget with an inherited dependency on a move, which is most of a page.
-   - Moto, heavy page, a push 100 ms after the prefetch, medians across three runs: tap to first motion 23–34 ms against 41–66 ms; slowest frame build in the push 4–8 ms against 28–46 ms.
+   - Heavy page, a push 100 ms after the prefetch, medians across three runs:
+     - Moto: tap to first motion 23–34 ms against 41–66 ms; slowest frame build in the push 4–8 ms against 28–46 ms.
+     - iPhone: tap to first motion 17 ms against 29–30 ms; slowest frame build 2.9 ms against 8.5–8.9 ms.
+   - Items P1–P4 were rerun in the full comparison on both phones after they were built: no regressions, and no timeouts (the one-off iPhone pop timeout hasn't recurred).
 2. **P2: navigation that is never blocked** (iOS 26). *Built.*
    - Swiping back or tapping back during a push reverses it from where it is.
    - No route ignores input while it animates, unlike Flutter's ~700 ms after predictive back (#153577).

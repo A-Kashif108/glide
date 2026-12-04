@@ -86,6 +86,16 @@ Pages pushed through the Pages API start their animation in the middle of a fram
 | 2 | 65 | **34** | 46 | **8** |
 | 3 | 66 | **29** | 44 | **6** |
 
+iPhone 16 Pro (120 Hz), same method:
+
+| Run | Tap to first motion, plain | ... prefetched | Slowest build in the push, plain | ... prefetched |
+|---|---|---|---|---|
+| 1 | 29 | **17** | 8.5 | **2.9** |
+| 2 | 30 | **17** | 8.9 | **2.9** |
+| 3 | 30 | **17** | 8.9 | **2.8** |
+
+On the iPhone the plain push's build (about 9 ms) already fits in about one frame, and prefetching takes the motion from the fourth frame after the tap to the second. On the Moto it removes a 30–45 ms build stall.
+
 The page's build moves out of the push into the press; the push itself only paints. How much head start a real tap gives depends on the user; `NavLink` uses whatever it gets, and still works (as a plain push) with none.
 
 ### Deep stacks (same app, 2026-12-04)
