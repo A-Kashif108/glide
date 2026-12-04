@@ -33,6 +33,8 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Deprecated after Flutter 3.35 for valuesOf, which 3.35 lacks.
+    // ignore: deprecated_member_use
     tickers[label] = TickerMode.of(context);
     return Material(child: Center(child: Text(label)));
   }
