@@ -135,16 +135,69 @@ class NavTabsState extends State<NavTabs> with SingleTickerProviderStateMixin {
     _host.activeChild = _stack(_index);
   }
 
-  /// Opens tab [i]. The open tab again: back to its root (a container
-  /// that only wants to show it shouldn't call this).
+  int _selectRun = 0;
+
+  /// Opens tab [i], once the guards of its root route (app, module and
+  /// route guards) allow it: a tap on a tab bar, a swipe, back to the
+  /// first tab and code all go through here. Completes with whether it
+  /// switched: blocked, nothing changes (a swipe container should settle
+  /// back); redirected, the redirect target opens instead and the tab
+  /// stays as it was. Synchronous guards switch in the same frame; a
+  /// newer select wins over one still waiting.
+  ///
+  /// The open tab again: back to its root (a container that only wants to
+  /// show it shouldn't call this).
   ///
   /// [animate] false skips the built-in switch transition, for containers
   /// built with [viewOf] that animate the switch themselves.
-  void select(int i, {bool animate = true}) {
+  Future<bool> select(int i, {bool animate = true}) {
     if (i == _index) {
+      ++_selectRun; // a switch still waiting on its guards is dropped
       _stack(i)._popUntil((_) => false);
-      return;
+      return SynchronousFuture<bool>(true);
     }
+    final int run = ++_selectRun;
+    final NavController controller = _host.stack.controller;
+    final NavRoute<Object?> root = widget.tabs[i];
+    final NavStack target = _stack(i);
+    final _Registration registration = controller._registry._lookup(root);
+    final FutureOr<GuardResult> decision = controller._decide(
+      target,
+      root,
+      registration,
+      fromLink: false,
+    );
+    bool apply(GuardResult result) {
+      if (!mounted || run != _selectRun) return false;
+      if (result.allowed) {
+        _switchTo(i, animate: animate);
+        return true;
+      }
+      controller._reportGuard(root, registration, target, result, false, false);
+      final NavRoute<Object?>? redirect = result.redirectTo;
+      if (redirect != null) {
+        unawaited(
+          controller._open<Object?>(
+            controller._stackFor(_stack(_index), redirect, null),
+            redirect,
+            const _PushOptions(),
+            redirects: [registration.name],
+          ),
+        );
+      }
+      return false;
+    }
+
+    return decision is GuardResult
+        ? SynchronousFuture<bool>(apply(decision))
+        : decision.then(apply);
+  }
+
+  /// Switches to tab [i] without asking its guards (a link or a restore
+  /// that already checked them).
+  void _switchTo(int i, {bool animate = true}) {
+    if (i == _index) return;
+    ++_selectRun;
     final int from = _index;
     final NavStack target = _stack(i);
     NavigationMonitor.report(

@@ -1,3 +1,10 @@
+## 0.4.0
+
+**Behaviour change:** switching tabs now passes the guards of the tab's root route.
+
+* `NavTabsState.select(i)` (tab bar taps, swipes, back to the first tab, code) runs the tab root's app, module and route guards first, and returns `Future<bool>`: whether it switched. Blocked, nothing changes (a swipe container should settle back); redirected, the redirect target opens and the tab stays. Synchronous guards still switch in the same frame; a newer select wins over one still waiting.
+* A link that selects a tab (names its root) passes that tab root's guards before changing anything: blocked, the link does nothing; redirected, it clears back to the tabs and opens the redirect target. For a lock screen: nothing lands beneath it.
+
 ## 0.3.0
 
 **Breaking** for code that implements `Nav`: one new member.

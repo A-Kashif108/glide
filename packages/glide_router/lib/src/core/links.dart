@@ -216,15 +216,57 @@ extension _Links on NavController {
     );
     if (chain.isEmpty || _disposed) return;
 
+    final _Entry<Object?> first = root._entries.first;
+    final List<NavRoute<Object?>>? tabs = first.registration.tabsOf?.call(
+      first.route,
+    );
+
+    // A link that selects a tab (names its root) passes that tab root's
+    // guards first. Blocked, nothing changes; redirected, the link still
+    // clears what is open (back to the tabs), then the redirect opens.
+    if (tabs != null) {
+      final int named = tabs.indexWhere(
+        (tab) => tab.runtimeType == chain.first.runtimeType,
+      );
+      if (named >= 0) {
+        final NavRoute<Object?> tabRoot = tabs[named];
+        final _Registration registration = _registry._lookup(tabRoot);
+        final NavStack tabStack = first.tabStack(named, tabRoot);
+        final FutureOr<GuardResult> pending = _decide(
+          tabStack,
+          tabRoot,
+          registration,
+          fromLink: true,
+        );
+        final GuardResult result = pending is GuardResult
+            ? pending
+            : await pending;
+        if (run != _linkRun || _disposed) return;
+        if (!result.allowed) {
+          _reportGuard(tabRoot, registration, tabStack, result, true, false);
+          final NavRoute<Object?>? redirect = result.redirectTo;
+          if (redirect == null) return;
+          root._popUntil((_) => false);
+          final NavStack open = first.activeChild ?? root;
+          unawaited(
+            _open<Object?>(
+              _stackFor(open, redirect, null),
+              redirect,
+              const _PushOptions(),
+              fromLink: true,
+              redirects: [registration.name],
+            ),
+          );
+          return;
+        }
+      }
+    }
+
     // Like go_router's go: the link replaces what is open. Closed routes'
     // pushes complete with null; PopScope isn't consulted.
     root._popUntil((_) => false);
     NavStack stack = root;
     int start = 0;
-    final _Entry<Object?> first = root._entries.first;
-    final List<NavRoute<Object?>>? tabs = first.registration.tabsOf?.call(
-      first.route,
-    );
     if (tabs != null) {
       int index = tabs.indexWhere(
         (tab) => tab.runtimeType == chain.first.runtimeType,
@@ -237,7 +279,7 @@ extension _Links on NavController {
       stack = first.tabStack(index, tabs[index]).._popUntil((_) => false);
       final NavTabsState? live = first.tabs;
       if (live != null && live.mounted) {
-        if (live.index != index) live.select(index);
+        if (live.index != index) live._switchTo(index);
       } else {
         first.activeChild = stack;
       }

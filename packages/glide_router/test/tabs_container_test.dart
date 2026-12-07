@@ -105,7 +105,7 @@ void main() {
       'on every select', (tester) async {
     await _pump(tester);
     final int builds = _shellBuilds;
-    _tabs!.select(1, animate: false);
+    unawaited(_tabs!.select(1, animate: false));
     await tester.pump();
     expect(_tabs!.index, 1);
     expect(_shellBuilds, greaterThan(builds));

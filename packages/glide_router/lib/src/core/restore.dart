@@ -123,7 +123,7 @@ extension _Restoration on NavController {
           if (open is int && entry.children[open] != null) {
             final NavTabsState? live = entry.tabs;
             if (live != null && live.mounted && live.index != open) {
-              live.select(open);
+              live._switchTo(open);
             } else {
               entry.activeChild = entry.children[open];
             }

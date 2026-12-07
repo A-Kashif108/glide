@@ -150,7 +150,7 @@ NavController(
 );
 ```
 
-Guards run at app, module (`NavModule.guards`) and route (`routes.add(guards:)`) level, before a route opens. They may wait, and may push their own routes first (sign in, then continue).
+Guards run at app, module (`NavModule.guards`) and route (`routes.add(guards:)`) level, before a route opens, and before a tab switch (a tap, a swipe or a link) opens a tab: its root route's guards decide, so a lock screen can keep every tab behind it. `tabs.select(i)` completes with whether it switched. They may wait, and may push their own routes first (sign in, then continue).
 
 ## Lazy modules
 
