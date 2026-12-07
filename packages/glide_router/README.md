@@ -133,6 +133,8 @@ routes.add<EditProfileRoute>(
 
 Links arrive from the platform through `routerConfig` (Android intents, iOS URL opens), or with `nav.openLink(uri)`. On iOS with the UIScene lifecycle (required from iOS 27), Flutter 3.35 doesn't forward URL opens to the app: see `LinkSceneDelegate` in the example's `ios/Runner/AppDelegate.swift` for a small bridge. A link builds the stack behind it, opens tabs (declare them with `routes.addTabs`), passes every guard, and replaces what is open. Unknown or malformed links go to `onUnknownLink`. `nav.linkTo(route)` makes a link to share.
 
+To start over with one route, from anywhere (signing out to the sign-in page, a splash screen handing over to the home tabs), `nav.resetTo(route)` makes it the app's only route: everything else closes, and its guards run first.
+
 Links can also go on top of what is open, for server-driven or campaign navigation: `nav.pushLink(uri)` pushes the route a link names (with its guards; `replace: true` replaces the top route), and returns null without doing anything when no route takes the link. `nav.resolveLink(uri)` says what a link would open, without opening it.
 
 ## Guards

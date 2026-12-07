@@ -69,6 +69,17 @@ class NavController implements Nav {
   List<NavRoute<Object?>>? resolveLink(Uri link) => _visible.resolveLink(link);
 
   @override
+  Future<void> resetTo(NavRoute<Object?> route, {RouteTransition? transition}) {
+    _cancelPrefetches();
+    return _open<Object?>(
+      root,
+      route,
+      _PushOptions(transition: transition),
+      reset: true,
+    ).then((_) {});
+  }
+
+  @override
   Future<Object?>? pushLink(
     Uri link, {
     bool replace = false,

@@ -135,6 +135,22 @@ class FakeNav implements Nav {
     }
   }
 
+  /// Every route given to [resetTo], in order.
+  final List<NavRoute<Object?>> resets = [];
+
+  @override
+  Future<void> resetTo(
+    NavRoute<Object?> route, {
+    RouteTransition? transition,
+  }) async {
+    resets.add(route);
+    // Closed, not popped: their pushes complete with null.
+    while (_stack.isNotEmpty) {
+      _stack.removeLast().complete?.call(null);
+    }
+    unawaited(push<Object?>(route));
+  }
+
   /// Every route prefetched, in order.
   final List<NavRoute<Object?>> prefetched = [];
 

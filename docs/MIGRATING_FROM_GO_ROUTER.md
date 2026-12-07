@@ -46,7 +46,7 @@ Add `NavigationMonitor.observer()` to `GoRouter(observers: [...])` (and to each 
 | `final r = await context.push<bool>(...)` | `final bool? r = await context.nav.push(EditRoute())`: the type comes from `EditRoute extends NavRoute<bool>` |
 | `context.pop(result)` | `context.nav.pop(result)` |
 | `context.pushReplacement(...)` / `replace` | `context.nav.replace(route)` |
-| `context.go('/a/b')` (replace the stack) | `nav.openLink(Uri.parse('/a/b'))`, or `popUntil` + `push` inside the app |
+| `context.go('/a/b')` (replace the stack) | `nav.resetTo(const BRoute())` with a typed route, or `nav.openLink(Uri.parse('/a/b'))` to build the link's parents too |
 | `context.push('/a/b')` with a location from the server | `nav.pushLink(Uri.parse('/a/b'))` (null if no route takes it) |
 | checking a location before navigating | `nav.resolveLink(uri) != null` |
 | `redirect: (context, state) => ...` | guards: `NavController(guards: [...])`, `NavModule.guards`, `routes.add(guards: [...])` |

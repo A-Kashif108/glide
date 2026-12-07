@@ -70,6 +70,19 @@ abstract interface class Nav {
   /// route, if any.
   Future<void> openLink(Uri link);
 
+  /// Makes [route] the app's only route, from anywhere (a tab, a flow, a
+  /// sheet): go_router's `go` with a typed route, for signing out to the
+  /// sign-in page or going from a splash screen to the home tabs.
+  ///
+  /// Acts on the root stack, which ends up as exactly `[route]`:
+  /// everything else closes, tabs and flows included, and their pushes
+  /// complete with null. PopScope isn't consulted. The route's guards run
+  /// first; a redirect becomes the only route instead. A route registered
+  /// with tabs becomes the tabs' host. [transition] replaces its
+  /// registered transition. Completes once the route is in place (after
+  /// any waiting guard or module setup).
+  Future<void> resetTo(NavRoute<Object?> route, {RouteTransition? transition});
+
   /// Starts building [route]'s page now, hidden, so that when it is pushed
   /// (with the returned handle's `push`, or [push] with an equal route) its
   /// transition starts without building the page in its first frame.
@@ -175,6 +188,12 @@ class _StackNav implements Nav {
 
   @override
   Future<void> openLink(Uri link) => stack.controller.openLink(link);
+
+  @override
+  Future<void> resetTo(
+    NavRoute<Object?> route, {
+    RouteTransition? transition,
+  }) => stack.controller.resetTo(route, transition: transition);
 
   @override
   NavPrefetch<R> prefetch<R>(

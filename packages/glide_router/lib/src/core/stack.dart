@@ -146,6 +146,25 @@ class NavStack extends ChangeNotifier {
     return entry.result;
   }
 
+  /// Makes [route] this stack's only route: everything else closes (its
+  /// pushes complete with null, its tabs and flows go with it), without
+  /// consulting PopScope, like a link.
+  void _resetTo<R>(
+    NavRoute<R> route,
+    _Registration registration,
+    _PushOptions options,
+  ) {
+    _cancelPrefetch();
+    final List<_Entry<Object?>> old = [..._entries];
+    _entries
+      ..clear()
+      ..add(route._createEntry(this, registration, options));
+    for (final _Entry<Object?> entry in old) {
+      entry.dispose();
+    }
+    _changed();
+  }
+
   void _popUntil(bool Function(NavRoute<Object?> route) keep) {
     _cancelPrefetch();
     int index = _entries.length - 1;

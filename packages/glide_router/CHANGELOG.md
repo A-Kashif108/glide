@@ -1,3 +1,10 @@
+## 0.3.0
+
+**Breaking** for code that implements `Nav`: one new member.
+
+* `Nav.resetTo(route)`: makes a typed route the app's only route, from anywhere (a tab, a flow, a sheet), like go_router's `go` without a link. The root ends up as exactly `[route]`; everything else closes with null results; guards run, and a redirect becomes the only route instead; a route with tabs becomes their host.
+* `FakeNav.resetTo` records `resets`.
+
 ## 0.2.0
 
 **Breaking** for code that implements `Nav` (such as a facade over another router): `Nav` has three new members.

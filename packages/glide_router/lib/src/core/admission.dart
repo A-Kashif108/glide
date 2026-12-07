@@ -128,6 +128,7 @@ extension _Admission on NavController {
     NavRoute<R> route,
     _PushOptions options, {
     bool replace = false,
+    bool reset = false,
     bool fromLink = false,
     List<String> redirects = const [],
   }) {
@@ -142,6 +143,11 @@ extension _Admission on NavController {
     Future<R?> apply(GuardResult result) {
       if (_disposed || stack._disposed) return SynchronousFuture<R?>(null);
       if (result.allowed) {
+        if (reset) {
+          // The root's one route from now on: its result isn't waited for.
+          stack._resetTo(route, registration, options);
+          return SynchronousFuture<R?>(null);
+        }
         return replace
             ? stack._replace(route, registration, options)
             : stack._push(route, registration, options);
@@ -157,13 +163,17 @@ extension _Admission on NavController {
             'allowed by its own guards.',
           );
         }
-        final NavStack targetStack = _stackFor(stack, target, options.origin);
-        // The original push returns null; the redirect stands alone.
+        final NavStack targetStack = reset
+            ? root
+            : _stackFor(stack, target, options.origin);
+        // The original push returns null; the redirect stands alone (and a
+        // reset's redirect resets the root to it instead).
         unawaited(
           _open<Object?>(
             targetStack,
             target,
             const _PushOptions(),
+            reset: reset,
             fromLink: fromLink,
             redirects: chain,
           ),
