@@ -1,3 +1,7 @@
+## 0.1.2
+
+* A slow start is only taken out of a transition's clock when about as much real time passed as the clock jumped. On a busy machine, a widget test's `pump(duration)` right after a push could otherwise see the transition held at its start.
+
 ## 0.1.1
 
 * `RouteCovered`: marks the routes below as covered (their pages read `RouteActivity.covered`, and back and predictive back pass them by) independently of their tickers, for containers that show more than the selected page, such as a swipeable tab bar mid-drag.

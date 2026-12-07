@@ -18,7 +18,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  glide_transitions: ^0.1.1
+  glide_transitions: ^0.1.2
 
 dev_dependencies:
   flutter_test:

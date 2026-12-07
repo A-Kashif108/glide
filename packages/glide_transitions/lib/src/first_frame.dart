@@ -119,9 +119,13 @@ class _CatchUpClock {
         ..reset()
         ..start();
       final Duration period = _framePeriod();
+      // A real stall: the clock jumped more than two frames, and about as
+      // much time really passed. A test's fake clock jumps far further
+      // than the little wall time its frame took, even on a slow machine.
       if (RouteTransition.skipSlowFirstFrame &&
           step > period * 2 &&
-          wall > period * 1.5) {
+          wall > period * 1.5 &&
+          wall * 2 >= step) {
         _shift += step - period;
       }
     }
